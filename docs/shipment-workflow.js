@@ -1,4 +1,5 @@
 import { LOGISTICS_MODES } from './logistics.js';
+import { evaluateTracking } from './shipment-tracking.js';
 
 export const WORKFLOW_MODES = LOGISTICS_MODES;
 
@@ -336,6 +337,8 @@ export function buildShipmentWorkflow({ shipment = {}, details = {}, today = new
   const incidentId = selected(details?.incident, WORKFLOW_INCIDENTS);
   const { version, ...term } = termFor(shipment?.incoterm, details?.namedPlace);
   const alerts = stageAlerts(stage, text(details?.dueDate, 40), today);
+  const tracking = details?.tracking ? evaluateTracking(details.tracking, today) : null;
+  if (tracking) alerts.unshift(...tracking.alerts);
   if (SEA_TERMS.has(term.code) && mode && mode !== 'ocean') {
     alerts.push({ level: 'medium', title: '核对贸易术语与交货方式', action: term.code + ' 用于船边或船上交货。核实实际交货点及所签术语，尤其是先交给陆运、空运或多式联运承运人时。' });
   }
@@ -352,6 +355,7 @@ export function buildShipmentWorkflow({ shipment = {}, details = {}, today = new
     documents: [...BASE_DOCUMENTS, ...(MODE_DOCUMENTS[mode] || MODE_DOCUMENTS.unspecified)]
       .map(([title, check]) => ({ title, check })),
     alerts,
+    ...(tracking && { tracking }),
     incident: incidentId ? { title: WORKFLOW_INCIDENTS[incidentId], steps: [...INCIDENT_STEPS[incidentId]] } : null,
   };
 }

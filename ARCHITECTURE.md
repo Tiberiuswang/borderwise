@@ -37,6 +37,10 @@ flowchart LR
 
 `logistics.decision` 只有在用户主动选择发送时才随 AI 请求提交。文件在本地解析，上传原件和文件名均不进入模型请求。Worker 的 `review_trade_decision` 可独立重算汇总，旧 Worker 也能使用 `report.decisionSummary` 中的本地计算结果。
 
+## 到港追踪
+
+「物流执行」可录入计划、预计、实际及最晚到港日，也可导入同一票货的 DCSA Track & Trace 2.2 JSON 事件。只处理港口到港、离港事件。到港日期按指定 UN/LOCODE 和同一次挂靠匹配，实际日期、预计日期与计划日期分开保留。工作台提示推迟、超期和需核对的记录，综合报告使用同一套规则。原始文件和事件编号不传给 AI。该功能使用手动或导入的数据，未配置承运商实时接口或后台推送。[DCSA 实施指南](https://reference.dcsa.org/content/standards/guidelines/implementation-guides/implementing-track-and-trace)
+
 ## 接口与部署
 
 Worker `POST` 接口接受 `question`、`shipment`、`report` 和 `history`。传入 `protocol: 2` 时返回 `answer`、`steps` 和 `sources`。旧请求继续收到 `{answer}`，工作台也能读取只返回答案的旧 Worker。

@@ -2,6 +2,7 @@ import {
   WORKFLOW_INCIDENTS, WORKFLOW_MODES, WORKFLOW_STAGES, buildRfqDraft, buildShipmentWorkflow,
 } from './shipment-workflow.js';
 import { localCalendarDate } from './logistics.js';
+import { createTrackingPanel } from './shipment-tracking-ui.js';
 
 const STORAGE_KEY = 'borderwise-shipment-workflow-v1';
 const SHIPMENT_FIELDS = [
@@ -56,9 +57,10 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
       <label>节点截止日 <input type="date" name="dueDate"></label>
       <label>物流异常 <select name="incident"><option value="">无</option></select></label>
       <div class="workflow-form-actions full">
-        <button type="button" class="secondary-button" data-workflow-clear>清除物流资料</button>
+        <button type="button" class="secondary-button" data-workflow-clear>清除物流和追踪资料</button>
       </div>
     </form>
+    <section class="workflow-tracking" data-workflow-tracking aria-labelledby="trackingTitle"></section>
     <div class="workflow-results" data-workflow-results></div>
     <section class="workflow-rfq" aria-labelledby="workflowRfqTitle">
       <h3 id="workflowRfqTitle">英文询价草稿</h3>
@@ -78,6 +80,10 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
   let shipment = initialShipment ?? {};
   let key = shipmentKey(shipment);
   let details = {};
+  const tracking = createTrackingPanel(root.querySelector('[data-workflow-tracking]'), () => {
+    persist();
+    render();
+  });
 
   function element(tag, content) {
     const node = document.createElement(tag);
@@ -111,7 +117,7 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
 
   function render() {
     const { term, responsibilities, milestones, documents, alerts, incident } =
-      buildShipmentWorkflow({ shipment, details, today: localCalendarDate() });
+      buildShipmentWorkflow({ shipment, details: { ...details, tracking: tracking.snapshot() }, today: localCalendarDate() });
     const sections = [];
     if (alerts.length) sections.push(findings('待处理', alerts.map(({ level, title, action }) => ({
       label: title, description: action, highlighting: level,
@@ -130,7 +136,7 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
     sections.push(findings('交接单证', documents.map(({ title, check }) => ({ label: title, description: check }))));
     results.replaceChildren(...sections);
     draft.value = buildRfqDraft({ shipment, details });
-    clearButton.disabled = !Object.keys(details).length;
+    clearButton.disabled = !Object.keys(details).length && !tracking.stored();
   }
 
   function setForm() {
@@ -143,13 +149,17 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
 
   function persist() {
     try {
-      if (Object.keys(details).length) storage?.setItem(STORAGE_KEY, JSON.stringify({ shipmentKey: key, details }));
+      const recordedTracking = tracking.stored();
+      if (Object.keys(details).length || recordedTracking) {
+        storage?.setItem(STORAGE_KEY, JSON.stringify({ shipmentKey: key, details, tracking: recordedTracking }));
+      }
       else storage?.removeItem(STORAGE_KEY);
     } catch { /* Keep the form usable while storage is unavailable. */ }
   }
 
   function clear() {
     details = {};
+    tracking.load(null);
     status.textContent = '';
     persist();
     setForm();
@@ -175,9 +185,12 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
 
   try {
     const saved = storage?.getItem(STORAGE_KEY);
-    if (saved?.length <= 8000) {
+    if (saved?.length <= 48_000) {
       const parsed = JSON.parse(saved);
-      if (parsed?.shipmentKey === key) details = cleanDetails(parsed.details);
+      if (parsed?.shipmentKey === key) {
+        details = cleanDetails(parsed.details);
+        tracking.load(parsed.tracking);
+      }
     }
   } catch { /* Ignore malformed data and storage failures. */ }
   setForm();
@@ -208,5 +221,8 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
     status.textContent = '已选中草稿，请手动复制';
   });
 
-  return { setShipment, clear, activate, snapshot: () => Object.keys(details).length ? { ...details } : null };
+  return { setShipment, clear, activate, snapshot() {
+    const summary = tracking.snapshot();
+    return summary ? { ...details, tracking: summary } : Object.keys(details).length ? { ...details } : null;
+  } };
 }

@@ -101,7 +101,15 @@
 
 @media (max-width: 560px) {
   #workflowDialog { --worksheet-columns: minmax(0, 1fr); }
-  #workflowDialog .workflow-form input, #workflowDialog .workflow-form select { font-size: 16px; }
+  #workflowDialog .workflow-form input, #workflowDialog .workflow-form select,
+  .workflow-tracking input, .workflow-tracking select { font-size: 16px; }
   .workflow-findings, .workflow-rfq { row-gap: 8px; }
   .workflow-rfq-actions { grid-column: 1; margin-top: 2px; }
 }
+.workflow-tracking { margin: 18px 0; padding-top: 12px; border-block-start: 1px solid var(--line); }
+.workflow-tracking p { color: var(--muted); font-size: 13px; margin: 6px 0; }
+.workflow-tracking p:empty { display: none; }
+.workflow-tracking .workflow-form-actions { margin-top: 10px; }
+.workflow-tracking details { margin-top: 9px; }
+.workflow-tracking summary { cursor: pointer; }
+.workflow-tracking ul { padding-inline-start: 20px; }

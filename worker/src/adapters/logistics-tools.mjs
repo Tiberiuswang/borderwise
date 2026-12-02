@@ -96,7 +96,7 @@ export function createLogisticsTools({ fetchImpl = globalThis.fetch } = {}) {
   return [
     {
       name: 'plan_shipment_workflow',
-      description: '生成运输流程节点、Incoterms 风险和费用责任、单证清单、已录入截止日和已知异常的处理建议。',
+      description: '复核运输流程、Incoterms 责任、单证、已录入截止日、到港追踪摘要和已知异常。追踪只使用用户录入或导入的日期。',
       parameters: noArguments,
       execute(_args, context) {
         const data = buildShipmentWorkflow(workflowInput(context));

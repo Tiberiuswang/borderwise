@@ -88,6 +88,11 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
       (review.freight.notices.length ? ' ' + review.freight.notices.join(' ') : ''));
     renderAudit(result, decision.documents);
     append(result, 'h3', '物流风险');
+    if (review.risk.tracking) {
+      const { port, planned, estimated, actual } = review.risk.tracking;
+      append(result, 'p', (port ? port + ' · ' : '') + '计划到港 ' + (planned || '待补') + ' · 预计 ' +
+        (estimated || '待补') + ' · 实际 ' + (actual || '待补'));
+    }
     append(result, 'p', [review.risk.incident, ...review.risk.alerts.map(item => item.title + '：' + item.action)].filter(Boolean).join('；') ||
       '基于已填写的物流记录，当前没有可列出的节点告警。');
     renderCost(result, decision.cost);

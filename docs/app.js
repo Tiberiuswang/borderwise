@@ -7,6 +7,7 @@ import { buildRfqDraft, buildShipmentWorkflow, inferWorkflowScenario } from './s
 import { localCalendarDate } from './logistics.js';
 import { createDecisionWorkspace } from './trade-decision-ui.js';
 import { reviewTradeDecision } from './trade-decision.js';
+import { evaluateTracking } from './shipment-tracking.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -65,7 +66,7 @@ const mobileLayout = matchMedia('(max-width: 760px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const quoteQuestion = /比价|(?:比较|对比|分析|复核|看.*录入|哪种|哪个|哪家).{0,16}(?:报价|运费|运价|费用|成本|时效|运输方案)|(?:报价|运费|运价|费用|成本|运输方案|时效).{0,16}(?:对比|比较|最低|更低|更快|便宜|差多少)|\b(?:compare|review|analy[sz]e)\b.{0,35}\b(?:quotes?|freight|shipping costs?|transit times?)\b/i;
 const inquiryQuestion = /询价|询盘|\b(?:rfq|request for (?:a )?quote|freight inquiry)\b/i;
-const workflowQuestion = /物流执行|物流节点|物流流程|运输流程|交接节点|交付节点|履约|订舱|单证清单|截港|截关|物流异常|运输异常|签收|\b(?:incoterms?|shipping workflow|shipping milestones?)\b/i;
+const workflowQuestion = /物流执行|物流节点|物流流程|运输流程|交接节点|交付节点|履约|订舱|单证清单|截港|截关|物流异常|运输异常|签收|船期|到港|到港追踪|\b(?:ETA|incoterms?|shipping workflow|shipping milestones?)\b/i;
 
 function toast(text) {
   const el = $('#toast');
@@ -527,9 +528,13 @@ function localWorkflowAnswer(question, shipment) {
   const details = workflow.snapshot() || {};
   const input = inferWorkflowScenario(question, shipment, details) || { shipment, details };
   if (inquiryQuestion.test(question)) return buildRfqDraft(input);
-  const { term, responsibilities, milestones, documents, alerts, incident } =
+  const { term, responsibilities, milestones, documents, alerts, incident, tracking } =
     buildShipmentWorkflow({ ...input, today: localCalendarDate() });
   const notes = alerts.slice(0, 3).map(item => `${item.title} · ${item.action}`);
+  if (tracking && /船期|到港|\bETA\b/i.test(question)) {
+    return ['记录中的到港日期：计划 ' + (tracking.planned || '待补') + '，预计 ' + (tracking.estimated || '待补') +
+      '，实际 ' + (tracking.actual || '待补') + '。', ...notes, '请向承运商核对最新状态。'].join('\n');
+  }
   if (incident) return [incident.title, ...incident.steps.map(step => `• ${step}`), ...notes].join('\n');
   return [
     [term.code, term.title].filter(Boolean).join(' · '),
@@ -662,6 +667,9 @@ async function sendQuestion(question, { logistics: providedLogistics } = {}) {
     if (providedLogistics?.decision) {
       const { sources, ...decisionSummary } = reviewTradeDecision({ shipment: currentShipment, logistics });
       reportContext = { ...reportContext, decisionSummary };
+    } else if (logistics?.workflow?.tracking && /船期|到港|\bETA\b/i.test(content)) {
+      const arrivalTracking = evaluateTracking(logistics.workflow.tracking, logistics.date);
+      reportContext = { ...reportContext, arrivalTracking: { ...arrivalTracking, source: '用户录入或导入的日期记录' } };
     }
     const response = await fetch(workerUrl, {
       method: 'POST',

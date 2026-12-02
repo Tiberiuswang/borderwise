@@ -130,7 +130,8 @@ export function reviewTradeDecision({ shipment, logistics }) {
       checks: [...docReview.checks].sort((a, b) => Number(a.status === 'match') - Number(b.status === 'match'))
         .slice(0, 6),
     },
-    risk: { alerts: workflow.alerts.slice(0, 4), incident: workflow.incident?.title ?? null },
+    risk: { alerts: workflow.alerts.slice(0, 4), incident: workflow.incident?.title ?? null,
+      ...(workflow.tracking && { tracking: workflow.tracking }) },
     cost: calculateLandedCost(cost),
   };
 }
