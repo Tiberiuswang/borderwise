@@ -5,6 +5,8 @@ import { createSessionStore } from './session-store.js';
 import { createWorkflowWorkspace } from './shipment-workflow-ui.js';
 import { buildRfqDraft, buildShipmentWorkflow, inferWorkflowScenario } from './shipment-workflow.js';
 import { localCalendarDate } from './logistics.js';
+import { createDecisionWorkspace } from './trade-decision-ui.js';
+import { reviewTradeDecision } from './trade-decision.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -41,9 +43,23 @@ const shipmentImportStatus = $('#shipmentImportStatus');
 let shipmentImportRun = 0;
 const checkPriority = { high: 0, medium: 1, info: 2 };
 let previousFocus = null;
-const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'sourcesDialog', 'settingsDialog'];
+const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'decisionDialog', 'sourcesDialog', 'settingsDialog'];
 const planner = createTradePlanner(shipment);
 const workflow = createWorkflowWorkspace($('#workflowDialog'), shipment);
+const decisionWorkspace = createDecisionWorkspace($('#decisionDialog'), {
+  getContext: decision => ({ shipment, logistics: decisionContext(decision) }),
+  askAgent(decision) {
+    if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试。';
+    if (!canUseAI()) return '连接 AI 后可发送，当前可在本地生成综合报告。';
+    const logistics = decisionContext(decision);
+    if (new TextEncoder().encode(JSON.stringify(logistics)).byteLength > 8 * 1024) {
+      return '本次字段较多，请简化长文本后再发送。仍可生成本地综合报告。';
+    }
+    closeDialogs(false);
+    void sendQuestion('请综合分析本票货的贸易合规、运输方案、单证差异、物流风险和落地成本，列出优先核对事项。', { logistics });
+    return '';
+  },
+});
 const webSearchToggle = $('#webSearchToggle');
 const mobileLayout = matchMedia('(max-width: 760px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -120,6 +136,10 @@ function showPlanning(tab = 'tariffs') {
 function showWorkflow() {
   workflow.activate();
   openDialog('workflowDialog', 'select[name="mode"]');
+}
+function showDecision() {
+  decisionWorkspace.activate();
+  openDialog('decisionDialog', '#decisionTitle');
 }
 function showSources() { openDialog('sourcesDialog'); }
 function showSettings() {
@@ -496,6 +516,12 @@ function logisticsContextFor(question) {
   return { date: localCalendarDate(), ...(details && { workflow: details }), ...(comparison && { comparison }) };
 }
 
+function decisionContext(decision) {
+  const details = workflow.snapshot();
+  const comparison = planner.snapshot();
+  return { date: localCalendarDate(), decision, ...(details && { workflow: details }), ...(comparison && { comparison }) };
+}
+
 function localWorkflowAnswer(question, shipment) {
   if (!isWorkflowQuestion(question)) return '';
   const details = workflow.snapshot() || {};
@@ -539,6 +565,7 @@ const toolNames = new Map([
   ['plan_shipment_workflow', '复核运输节点与单证'],
   ['compare_transport_quotes', '比较实际运输报价'],
   ['draft_freight_inquiry', '生成英文询价草稿'],
+  ['review_trade_decision', '汇总五项业务复核'],
   ['web_search', '联网搜索'],
   ['read_page', '读取网页'],
 ]);
@@ -604,7 +631,7 @@ function redactToken(text, token) {
   return token ? text.replaceAll(token, '[已隐藏]') : text;
 }
 
-async function sendQuestion(question) {
+async function sendQuestion(question, { logistics: providedLogistics } = {}) {
   const content = redactToken(question.trim(), redactionToken);
   if (!content || activeReply) return;
   if (activeSessionCheck || endingAISession) {
@@ -630,8 +657,12 @@ async function sendQuestion(question) {
   message.node.classList.add('pending');
   const token = redactionToken;
   try {
-    const reportContext = report && { checks: report.checks, generatedAt: report.generatedAt, input: report.input };
-    const logistics = logisticsContextFor(content);
+    const logistics = providedLogistics || logisticsContextFor(content);
+    let reportContext = report && { checks: report.checks, generatedAt: report.generatedAt, input: report.input };
+    if (providedLogistics?.decision) {
+      const { sources, ...decisionSummary } = reviewTradeDecision({ shipment: currentShipment, logistics });
+      reportContext = { ...reportContext, decisionSummary };
+    }
     const response = await fetch(workerUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -699,13 +730,15 @@ function downloadReport(current) {
 }
 
 $('#newTask').addEventListener('click', () => {
-  if ((report || workflow.snapshot() || planner.snapshot()) &&
-      !window.confirm('开始新分析会清除当前的清单、物流记录和报价。继续吗？')) return;
+  const decision = decisionWorkspace.snapshot();
+  if ((report || workflow.snapshot() || planner.snapshot() || decision.documents.length || Object.keys(decision.cost).length) &&
+      !window.confirm('开始新分析会清除当前的清单、物流记录、报价和综合决策草稿。继续吗？')) return;
   activeReply?.abort();
   sessionStore.clear();
   shipment = {}; report = null; setStored(STORAGE.shipment, shipment); setStored(STORAGE.report, report); clearMessages(); updatePanel(); setMobileMenu(false); $('#chatInput').focus(); toast('已开启新分析');
   planner.setShipment(shipment);
   workflow.clear();
+  decisionWorkspace.clear();
   workflow.setShipment(shipment);
 });
 $('#navChat').addEventListener('click', () => { closeDialogs(); $('#chatInput').focus(); });
@@ -716,6 +749,8 @@ $('#toolForm').addEventListener('click', showForm);
 $('#toolPlanning').addEventListener('click', () => showPlanning());
 $('#navWorkflow').addEventListener('click', showWorkflow);
 $('#toolWorkflow').addEventListener('click', showWorkflow);
+$('#navDecision').addEventListener('click', showDecision);
+$('#toolDecision').addEventListener('click', showDecision);
 $('#askAgentAboutQuotes').addEventListener('click', () => {
   const status = $('#logisticsStatus');
   if (!planner.snapshot()) {
@@ -914,13 +949,14 @@ $('#disconnectAI').addEventListener('click', async () => {
   toast(disconnected ? '已切换到本地模式' : '无法断开 AI，请重试。');
 });
 $('#clearData').addEventListener('click', async () => {
-  if (endingAISession || !window.confirm('确定断开 AI 并清除货物资料、清单、物流资料和当前标签页的对话？此操作不可撤销。')) return;
+  if (endingAISession || !window.confirm('确定断开 AI 并清除货物资料、清单、物流资料、综合决策草稿和当前标签页的对话？此操作不可撤销。')) return;
   const signOut = disconnectAISession();
   Object.values(STORAGE).forEach(key => { try { localStorage.removeItem(key); } catch {} });
   sessionStore.clear();
   shipment = {}; report = null; setFormValues({}); clearMessages(); updatePanel();
   planner.setShipment(shipment);
   workflow.clear();
+  decisionWorkspace.clear();
   workflow.setShipment(shipment);
   toast(await signOut ? '本网站的本地数据已清除' : '本地数据已清除，无法断开 AI，请重试。');
 });

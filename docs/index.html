@@ -45,6 +45,7 @@
       <button class="nav-item" id="navForm"><span class="icon" data-icon="file"></span>报关资料检查</button>
       <button class="nav-item" id="navPlanning"><span class="icon" data-icon="route"></span>关税与运输比价</button>
       <button class="nav-item" id="navWorkflow"><span class="icon" data-icon="package"></span>物流执行</button>
+      <button class="nav-item" id="navDecision"><span class="icon" data-icon="layers"></span>综合决策</button>
       <button class="nav-item" id="navSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
     </nav>
     <section id="recentCase" aria-labelledby="historyLabel" hidden>
@@ -97,6 +98,7 @@
               <button class="workbench-tool" type="button" id="toolForm"><span class="icon" data-icon="file"></span>报关资料检查</button>
               <button class="workbench-tool" type="button" id="toolPlanning"><span class="icon" data-icon="route"></span>关税与运输比价</button>
               <button class="workbench-tool" type="button" id="toolWorkflow"><span class="icon" data-icon="package"></span>物流执行</button>
+              <button class="workbench-tool" type="button" id="toolDecision"><span class="icon" data-icon="layers"></span>综合决策</button>
               <button class="workbench-tool" type="button" id="toolSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
             </div>
           </section>
@@ -145,6 +147,7 @@
       <button type="button" data-search-target="navForm" data-search-terms="填入 货物 资料 HS 清单 report"><span class="icon" data-icon="file"></span>报关资料检查</button>
       <button type="button" data-search-target="navPlanning" data-search-terms="税率 海运 物流 报价 HS tariff shipping"><span class="icon" data-icon="route"></span>关税与运输比价</button>
       <button type="button" data-search-target="navWorkflow" data-search-terms="订舱 拖车 单证 交付 物流 异常 Incoterms 询价"><span class="icon" data-icon="package"></span>物流执行</button>
+      <button type="button" data-search-target="navDecision" data-search-terms="单证审核 交叉比对 落地成本 到岸成本 毛利 复核 landed cost audit"><span class="icon" data-icon="layers"></span>综合决策</button>
       <button type="button" data-search-target="navSources" data-search-terms="政策 海关 法规 来源 OFAC"><span class="icon" data-icon="globe"></span>官方资料库</button>
       <button type="button" data-search-target="openSettings" data-search-terms="worker ai 配置 清除 模式"><span class="icon" data-icon="settings"></span>设置</button>
     </div>
@@ -261,6 +264,35 @@
 </template>
 
 <section class="dialog" id="workflowDialog" role="dialog" aria-modal="true" aria-labelledby="workflowDialogTitle" hidden></section>
+
+<section class="dialog" id="decisionDialog" role="dialog" aria-modal="true" aria-labelledby="decisionTitle" hidden>
+  <div class="dialog-header"><div><h2 id="decisionTitle" tabindex="-1">综合决策</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <form class="decision-section" id="auditDocumentsForm" aria-labelledby="auditDocumentsTitle">
+    <h3 id="auditDocumentsTitle">单证交叉审核</h3>
+    <p class="decision-help">为同一票货导入或填写单据，核对同口径字段。支持文字版 PDF、DOCX、XLSX、CSV、TSV 和 TXT。</p>
+    <input type="file" id="auditDocumentFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt" hidden>
+    <p class="decision-help" id="auditDocumentStatus" role="status"></p>
+    <div id="documentSections"></div>
+  </form>
+  <form class="decision-section" id="landedCostForm" aria-labelledby="landedCostTitle">
+    <h3 id="landedCostTitle">落地成本</h3>
+    <p class="decision-help">按统一币种录入已核实的费用，最多两位小数。确认无该费用时填 0，未知则留空。按实际承担的费用填报一次，以免与报价重复记账。</p>
+    <div class="form-grid">
+      <label>统一币种<input name="currency" placeholder="USD" maxlength="3"></label>
+      <div class="form-grid full" id="landedCostFields"></div>
+      <label>可抵扣税费（单列）<input name="recoverableTax" inputmode="decimal" maxlength="32"></label>
+      <label>销售总额（可选）<input name="revenue" inputmode="decimal" maxlength="32"></label>
+      <label>货物件数（可选）<input name="units" inputmode="numeric" maxlength="10"></label>
+    </div>
+  </form>
+  <div class="dialog-actions">
+    <button type="button" class="secondary-button" id="askTradeDecision" aria-describedby="decisionShareHelp">发送字段给 AI 分析</button>
+    <button type="button" class="primary-button" id="runTradeDecision">生成综合报告</button>
+  </div>
+  <p class="decision-help" id="decisionShareHelp">资料暂存于当前页面。点击发送会提交表单字段及本票货的物流资料，原文件只在本地读取。</p>
+  <p class="decision-help" id="decisionNotice" role="status"></p>
+  <div id="decisionResults" class="decision-results" tabindex="-1" role="region" aria-label="综合报告"></div>
+</section>
 
 <section class="dialog compact-dialog" id="sourcesDialog" role="dialog" aria-modal="true" aria-labelledby="sourcesTitle" hidden>
   <div class="dialog-header"><div><h2 id="sourcesTitle">官方资料库</h2><p></p></div><button class="close-button" data-close aria-label="关闭">×</button></div>

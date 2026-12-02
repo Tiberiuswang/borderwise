@@ -2,7 +2,7 @@ import { runAgent } from './application/agent-service.mjs';
 import { createModelClient } from './adapters/model-client.mjs';
 import { createRequestSessionStore } from './adapters/session-store.mjs';
 import { createTradeTools } from './adapters/trade-tools.mjs';
-import { createLogisticsTools } from './adapters/logistics-tools.mjs';
+import { createLogisticsTools, createTradeDecisionTool } from './adapters/logistics-tools.mjs';
 import { createWebTools } from './adapters/web-tools.mjs';
 import { expireBrowserSession, isBrowserSessionRequest, issueBrowserSession, verifyBrowserSession } from './domain/browser-session.mjs';
 import { buildSystemPrompt } from './domain/instructions.mjs';
@@ -239,11 +239,12 @@ async function handle(request, env) {
     return response(503, { error: '当前 AI 服务尚未配置联网搜索。', code: 'web_search_unconfigured' }, origin);
   }
   if (logistics) {
-    messageContext.logistics = { hasWorkflow: Boolean(logistics.workflow), hasQuotes: Boolean(logistics.comparison) };
+    messageContext.logistics = { hasWorkflow: Boolean(logistics.workflow), hasQuotes: Boolean(logistics.comparison),
+      ...(logistics.decision && { hasDecision: true }) };
   }
   const context = { ...messageContext, logistics };
   const messages = [
-    { role: 'system', content: buildSystemPrompt(useTools, useWeb) },
+    { role: 'system', content: buildSystemPrompt(useTools, useWeb, Boolean(logistics?.decision)) },
     ...history,
     { role: 'user', content: JSON.stringify(messageContext) },
   ];
@@ -256,7 +257,8 @@ async function handle(request, env) {
       result = await runAgent({
         client,
         store: createRequestSessionStore(messages),
-        tools: [...createTradeTools({ origin: allowedOrigin }), ...createLogisticsTools(), ...webTools],
+        tools: [...createTradeTools({ origin: allowedOrigin }), ...createLogisticsTools(), ...webTools,
+          ...(logistics?.decision ? [createTradeDecisionTool()] : [])],
         context,
         signal,
       });

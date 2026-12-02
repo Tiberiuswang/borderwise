@@ -251,3 +251,31 @@ test('runner cannot execute a tool proposal past the request budget or after can
   assert.equal(rounds, 2);
   assert.equal(executions, AGENT_LIMITS.toolCalls);
 });
+
+test('the combined review tool evaluates submitted decision data and returns evidence to the model', async t => {
+  const modelRequests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.equal(url, modelUrl);
+    modelRequests.push(JSON.parse(init.body));
+    return modelRequests.length === 1
+      ? model({ tool_calls: [call('decision', 'review_trade_decision', '{}')] })
+      : model({ content: '装箱单与提单的箱数不一致，落地费用尚待补全。' });
+  });
+  const response = await worker.fetch(request({
+    question: '请综合分析单证和落地成本。',
+    shipment: { product: '支架' },
+    logistics: { decision: {
+      documents: [{ type: 'packing', fields: { packages: '120 CTN' } }, { type: 'bill', fields: { packages: '100 CTN' } }],
+      cost: { currency: 'USD', purchase: '1000' },
+    } },
+  }), env);
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.deepEqual(payload.steps, [{ name: 'review_trade_decision', status: 'ok' }]);
+  assert.ok(payload.sources.some(source => source.kind === 'reference'));
+  const result = JSON.parse(modelRequests[1].messages.at(-1).content).data;
+  assert.equal(result.documents.checks[0].status, 'conflict');
+  assert.equal(result.cost.subtotal, 1000);
+  assert.equal(result.cost.total, null);
+  assert.equal(JSON.parse(modelRequests[0].messages.at(-1).content).logistics.hasDecision, true);
+});

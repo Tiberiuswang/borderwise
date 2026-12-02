@@ -16,6 +16,16 @@ const LABELS = {
 
 const labelKey = value => value.normalize('NFKC').trim().toLowerCase().replace(/[\s_:\-./()]+/g, '');
 const fieldsByLabel = new Map(Object.entries(LABELS).flatMap(([key, labels]) => labels.map(label => [labelKey(label), key])));
+const auditLabels = new Map([...fieldsByLabel, ...Object.entries({
+  packages: ['总件数', '包装件数', '箱数', 'number of packages', 'total packages', 'no of packages', 'total cartons'],
+  grossWeight: ['毛重', '总毛重', 'gross weight', 'total gross weight'],
+  netWeight: ['净重', '总净重', 'net weight', 'total net weight'],
+  value: ['订单总额', 'order total', 'purchase order total'],
+}).flatMap(([field, names]) => names.map(name => [labelKey(name), field]))]);
+const unitSuffix = /\s*[（(]\s*(kg|kgs|公斤|千克|lb|lbs|t|吨|ctn|ctns|cartons?|箱|pcs|件|pallets?|托盘)\s*[）)]\s*$/i;
+function lookupLabel(label, labels) {
+  return labels.get(labelKey(labels === auditLabels ? label.replace(unitSuffix, '') : label));
+}
 const termPattern = /^(EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|DAT|DDU)(?=$|[\s,/(\-\u3400-\u9fff])/i;
 const currencyPattern = /\b(USD|EUR|CNY|RMB|GBP|JPY|HKD|AUD|CAD|CHF|SGD|KRW|NZD|INR|BRL|MXN|AED|SAR|THB|VND|MYR|IDR|ZAR|TWD|TRY|PLN|SEK|NOK|DKK|RUB)\b/i;
 const clean = value => String(value ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -36,11 +46,15 @@ function currencyCode(value) {
     (value.includes('€') ? 'EUR' : value.includes('£') ? 'GBP' : ''))?.replace(/^RMB$/, 'CNY');
 }
 
-export function extractShipmentFields(rows) {
+export function extractShipmentFields(rows, labels = fieldsByLabel) {
   const values = new Map();
-  const add = (field, raw) => {
-    const text = clean(raw);
-    if (!field || !text || fieldsByLabel.has(labelKey(text))) return;
+  const add = (field, raw, label = '') => {
+    let text = clean(raw);
+    if (!field || !text || lookupLabel(text, labels)) return;
+    if (labels === auditLabels && ['packages', 'grossWeight', 'netWeight'].includes(field) && /^\d+(?:\.\d+)?$/.test(text)) {
+      const unit = label.match(unitSuffix)?.[1] || (/箱数|cartons/i.test(label) ? 'CTN' : '');
+      if (unit) text += ' ' + unit;
+    }
     let value = text;
     if (field === 'hs') {
       value = /^[\d.\s-]+$/.test(text) ? text.replace(/[.\s-]/g, '') : '';
@@ -64,28 +78,29 @@ export function extractShipmentFields(rows) {
   let headers = [];
   for (const [index, row] of rows.entries()) {
     if (!row.some(cell => clean(cell))) { headers = []; continue; }
-    const fields = row.map(cell => fieldsByLabel.get(labelKey(clean(cell))));
+    const fields = row.map(cell => lookupLabel(clean(cell), labels));
     if (fields.filter(Boolean).length >= 2 && !fields.some((field, i) => field && !fields[i + 1] &&
       clean(row[i]).endsWith(':') && clean(row[i + 1]))) {
-      headers = fields;
+      headers = fields.map((field, column) => [field, clean(row[column])]);
       continue;
     }
     const pairs = row.map(cell => clean(cell).match(/^([^:]{1,65}):\s*(.+)$/));
-    for (const pair of pairs) if (pair) add(fieldsByLabel.get(labelKey(pair[1])), pair[2]);
+    for (const pair of pairs) if (pair) add(lookupLabel(pair[1], labels), pair[2], pair[1]);
     if (fields.some((field, column) => field && !fields[column + 1] && clean(row[column + 1]))) {
-      fields.forEach((field, column) => { if (!fields[column + 1]) add(field, row[column + 1]); });
+      fields.forEach((field, column) => { if (!fields[column + 1]) add(field, row[column + 1], clean(row[column])); });
       headers = [];
     } else if (headers.length && row.length === headers.length && !fields.some(Boolean) && !pairs.some(Boolean)) {
-      headers.forEach((field, column) => add(field, row[column]));
+      headers.forEach(([field, label], column) => add(field, row[column], label));
     } else if (fields[0] && row.length === 1 && rows[index + 1]?.length === 1) {
-      add(fields[0], rows[index + 1][0]);
+      add(fields[0], rows[index + 1][0], clean(row[0]));
     } else if (!pairs.some(Boolean)) {
       for (const cell of row) {
         // Labels and values in plain text invoices are sometimes separated by one space.
         const words = clean(cell).split(' ');
         for (let end = Math.min(words.length - 1, 7); end > 0; end--) {
-          const field = fieldsByLabel.get(labelKey(words.slice(0, end).join(' ')));
-          if (field) { add(field, words.slice(end).join(' ')); break; }
+          const label = words.slice(0, end).join(' ');
+          const field = lookupLabel(label, labels);
+          if (field) { add(field, words.slice(end).join(' '), label); break; }
         }
       }
     }
@@ -115,7 +130,7 @@ function parseDelimited(text, delimiter) {
   return [...rows, [...row, value]];
 }
 
-export function rowsFromText(text, csv = false) {
+export function rowsFromText(text, csv = false, labels = fieldsByLabel) {
   const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   if (!csv) {
     const lines = normalized.split('\n', 6001);
@@ -124,13 +139,14 @@ export function rowsFromText(text, csv = false) {
   }
   const candidates = [',', ';', '\t'].map(delimiter => parseDelimited(normalized, delimiter));
   if (candidates.every(rows => !rows.length)) throw new Error('文件包含过多行或列。请拆分文件后重试。');
-  const score = rows => rows.slice(0, 25).reduce((sum, row) => sum + row.filter(cell => fieldsByLabel.has(labelKey(cell))).length, 0);
+  const score = rows => rows.slice(0, 25).reduce((sum, row) => sum + row.filter(cell => lookupLabel(cell, labels)).length, 0);
   return candidates.reduce((best, rows) => score(rows) > score(best) ? rows : best);
 }
 
-export async function readShipmentFile(file) {
+export async function readShipmentFile(file, { audit = false } = {}) {
   if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('请选择非空且不超过 10 MB 的文件。');
   const extension = file.name.toLowerCase().split('.').at(-1);
+  const labels = audit ? auditLabels : fieldsByLabel;
   let rows;
   if (extension === 'txt' || extension === 'csv' || extension === 'tsv') {
     const data = await file.arrayBuffer();
@@ -142,12 +158,12 @@ export async function readShipmentFile(file) {
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(data); }
       catch { text = new TextDecoder('gb18030').decode(data); }
     }
-    rows = rowsFromText(text, extension !== 'txt');
+    rows = rowsFromText(text, extension !== 'txt', labels);
   } else if (['pdf', 'docx', 'xlsx'].includes(extension)) {
     const { readDocumentRows } = await import('./shipment-file-readers.js');
     rows = await readDocumentRows(await file.arrayBuffer(), extension);
   } else {
     throw new Error('请选择 PDF、Word（.docx）、Excel（.xlsx）、CSV 或 TXT 文件。');
   }
-  return extractShipmentFields(rows);
+  return extractShipmentFields(rows, labels);
 }

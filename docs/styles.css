@@ -541,6 +541,17 @@ a { color: inherit; text-decoration: none; }
 .shipment-import p { margin-top: 6px; color: var(--muted); font-size: 12px; }
 .shipment-import [role="status"]:empty { display: none; }
 .shipment-import [role="status"] { color: var(--ink); }
+.decision-section { margin-bottom: 20px; }
+.decision-help { color: var(--muted); font-size: 12px; margin: 6px 0; }
+.decision-help:empty, .decision-results:empty { display: none; }
+#documentSections details { border-top: 1px solid var(--line); padding: 8px 0; }
+#documentSections summary { cursor: pointer; min-height: 28px; }
+#documentSections .form-grid, #landedCostForm .form-grid { margin-top: 8px; }
+#landedCostFields { margin-top: 0; }
+.decision-results { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.decision-results h3:not(:first-child) { margin-top: 12px; }
+.decision-results ul { margin: 6px 0; padding-inline-start: 20px; }
+.decision-results > a { display: block; width: fit-content; color: var(--action); text-decoration: underline; }
 .dialog input:not([type="checkbox"]), .dialog textarea {
   display: block;
   width: 100%;

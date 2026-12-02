@@ -3,6 +3,7 @@ import {
   compareLogistics, fetchFxRates, FX_SOURCE, LOGISTICS_MODES, LOGISTICS_SCOPES, normalizeQuoteComparison,
 } from '../../../docs/logistics.js';
 import { buildRfqDraft, buildShipmentWorkflow, inferWorkflowScenario } from '../../../docs/shipment-workflow.js';
+import { reviewTradeDecision } from '../../../docs/trade-decision.js';
 import { AGENT_LIMITS } from '../application/agent-service.mjs';
 import { limitResponseBody } from './response-body.mjs';
 
@@ -120,4 +121,17 @@ export function createLogisticsTools({ fetchImpl = globalThis.fetch } = {}) {
       },
     },
   ];
+}
+
+export function createTradeDecisionTool() {
+  return {
+    name: 'review_trade_decision',
+    description: '复核本票货的资料缺口、已录入运价、单证一致性、物流风险和落地成本，只使用已提交的数据。',
+    parameters: noArguments,
+    execute(_args, context) {
+      const logistics = { ...context.logistics, date: evaluationDate(context.logistics?.date) };
+      const { sources, ...data } = reviewTradeDecision({ ...context, logistics });
+      return { status: 'ok', data, sources: sources.map(({ title, url }) => ({ title, url, kind: 'reference' })) };
+    },
+  };
 }
