@@ -154,6 +154,12 @@
 
 <section class="dialog" id="caseDialog" role="dialog" aria-modal="true" aria-labelledby="caseDialogTitle" hidden>
   <div class="dialog-header"><div><h2 id="caseDialogTitle">填写货物资料</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <div class="shipment-import">
+    <button type="button" class="secondary-button" id="importShipment" aria-describedby="shipmentImportHelp"><span class="icon" data-icon="file"></span> 导入文件自动填写</button>
+    <input type="file" id="shipmentFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt" hidden>
+    <p id="shipmentImportHelp">支持文字版 PDF、Word、Excel、CSV 和 TXT（最多 10 MB）。文件只在浏览器中读取。</p>
+    <p id="shipmentImportStatus" role="status"></p>
+  </div>
   <form id="caseForm"><div class="form-grid">
     <label>商品名称 <span>*</span><input name="product" placeholder="例：汽车用铝制零件" maxlength="250"></label>
     <label>HS 编码 <small>可选</small><input name="hs" placeholder="例：请填写已有编码" maxlength="30"></label>

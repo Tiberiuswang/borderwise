@@ -36,6 +36,9 @@ let redactionToken = '';
 let activeReply = null;
 let activeVerification = null;
 const sessionStore = createSessionStore();
+const shipmentFile = $('#shipmentFile');
+const shipmentImportStatus = $('#shipmentImportStatus');
+let shipmentImportRun = 0;
 const checkPriority = { high: 0, medium: 1, info: 2 };
 let previousFocus = null;
 const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'sourcesDialog', 'settingsDialog'];
@@ -104,7 +107,12 @@ function setFormValues(input) {
 function readFormValues() {
   return Object.fromEntries([...new FormData($('#caseForm')).entries()].map(([key, value]) => [key, String(value).trim()]));
 }
-function showForm() { setFormValues(shipment); openDialog('caseDialog'); }
+function showForm() {
+  shipmentImportRun++;
+  shipmentImportStatus.textContent = '';
+  setFormValues(shipment);
+  openDialog('caseDialog');
+}
 function showPlanning(tab = 'tariffs') {
   planner.activate(tab);
   openDialog('planningDialog');
@@ -769,7 +777,44 @@ document.addEventListener('keydown', event => {
   if ($('#sidebar').classList.contains('open')) dismissMobileMenu();
   else if ($('.app-shell').inert) closeDialogs();
 });
-$('#fillExample').addEventListener('click', () => { setFormValues(EXAMPLE_SHIPMENT); toast('已填入演示资料，请按实际业务修改'); });
+$('#importShipment').addEventListener('click', () => shipmentFile.click());
+shipmentFile.addEventListener('change', async () => {
+  const file = shipmentFile.files[0];
+  shipmentFile.value = '';
+  if (!file) return;
+  const run = ++shipmentImportRun;
+  const before = readFormValues();
+  const isCurrent = () => run === shipmentImportRun && !$('#caseDialog').hidden;
+  shipmentImportStatus.textContent = '正在读取文件…';
+  try {
+    const { readShipmentFile } = await import('./shipment-import.js');
+    const { fields, ambiguous } = await readShipmentFile(file);
+    if (!isCurrent()) return;
+    const form = $('#caseForm');
+    const current = readFormValues();
+    let filled = 0;
+    let skipped = ambiguous.length;
+    for (const [name, value] of Object.entries(fields)) {
+      const input = form.elements.namedItem(name);
+      if (!input || before[name] !== current[name] || (input.maxLength >= 0 && value.length > input.maxLength)) {
+        skipped++;
+        continue;
+      }
+      input.value = value;
+      filled++;
+    }
+    const summary = filled ? `已填入 ${filled} 项。请核对资料，再生成复核清单。` : '未找到可自动填写的字段。可手动填写，或尝试其他文件。';
+    shipmentImportStatus.textContent = skipped ? summary + ` ${skipped} 项有多个值、过长或已手动修改，请核对。` : summary;
+  } catch (error) {
+    if (isCurrent()) shipmentImportStatus.textContent = /[\u3400-\u9fff]/.test(error.message) ? error.message : '无法读取此文件。请确认文件完整、格式正确，再试一次。';
+  }
+});
+$('#fillExample').addEventListener('click', () => {
+  shipmentImportRun++;
+  shipmentImportStatus.textContent = '';
+  setFormValues(EXAMPLE_SHIPMENT);
+  toast('已填入演示资料，请按实际业务修改');
+});
 $('#caseForm').addEventListener('submit', event => {
   event.preventDefault();
   const next = analyzeShipment(readFormValues());
