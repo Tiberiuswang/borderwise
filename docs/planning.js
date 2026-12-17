@@ -11,12 +11,12 @@ const markets = {
   OTHER: { name: 'WTO 关税数据入口', url: 'https://www.wto.org/english/tratop_e/tariffs_e/tariff_data_e.htm' },
 };
 const tariffStatuses = {
-  invalid: '请输入 6、8 或 10 位税则编码。',
-  unsupported: '该市场请使用官方查询入口继续核验。',
-  'not-found': '未查到匹配税则项。请核对编码位数及目的市场。',
-  unavailable: '暂时无法获取官方税则。你仍可打开官方入口核验。',
-  candidates: '找到候选税则项。请按货物实际规格核对完整编码。',
-  found: '已查询到官方税则项。',
+  invalid: '请输入 6、8 或 10 位税则编码',
+  unsupported: '该市场请使用官方查询入口继续核验',
+  'not-found': '未找到税则，核对市场和编码',
+  unavailable: '查询暂不可用，可前往官方入口',
+  candidates: '找到候选税则，请核对完整编码',
+  found: '已查询到官方税则项',
 };
 
 const element = (tag, text = '', className = '') => {
@@ -81,7 +81,7 @@ function renderTariffRows(result, threshold, queryCode) {
     if (row.rateCode && row.rateCode !== row.code) item.append(element('p', `基础税率对应税则项 ${row.rateCode}`, 'planning-help'));
     if (row.special) item.append(element('p', `特别栏 · ${row.special}`, 'planning-help'));
     if (row.other) item.append(element('p', `其他税率栏 · ${row.other}`, 'planning-help'));
-    if (row.hasNotes) item.append(element('p', '此税则项附有注释，请在官方页面核验。', 'planning-help'));
+    if (row.hasNotes) item.append(element('p', '有附注，见官方税则', 'planning-help'));
     if (result.status === 'candidates') {
       const button = element('button', `用 ${row.code} 再查询`, 'case-link');
       button.type = 'button';
@@ -91,7 +91,7 @@ function renderTariffRows(result, threshold, queryCode) {
     fragment.append(item);
   }
   if (result.totalRows > result.rows.length) {
-    fragment.append(element('p', `另有 ${result.totalRows - result.rows.length} 个匹配项，完整列表见官方入口。`, 'planning-help'));
+    fragment.append(element('p', `另有 ${result.totalRows - result.rows.length} 个匹配项，完整列表见官方入口`, 'planning-help'));
   }
   return fragment;
 }
@@ -99,7 +99,7 @@ function renderTariffRows(result, threshold, queryCode) {
 function renderComparison(result, basis, demo) {
   const fragment = document.createDocumentFragment();
   fragment.append(element('p', `${basis.from} → ${basis.to} · ${basis.load}`, 'planning-basis'));
-  if (demo) fragment.append(element('p', '演示报价仅用于体验比较流程。', 'planning-help'));
+  if (demo) fragment.append(element('p', '演示报价', 'planning-help'));
   for (const { message } of result.errors) fragment.append(element('p', message, 'planning-help'));
   renderFlags(result.flags, fragment);
 
@@ -145,7 +145,7 @@ function quoteFeeFields(values) {
   const details = element('details', '', 'full');
   details.append(
     element('summary', '填写附加费明细'),
-    element('p', '合计和明细二选一，金额使用报价币种。未知可留空，确认无费用填 0。', 'planning-help'),
+    element('p', '合计与明细二选一，未知留空，无费用填 0', 'planning-help'),
   );
   const fields = element('div', '', 'form-grid');
   for (const [key, title] of Object.entries(LOGISTICS_FEE_CATEGORIES)) {
@@ -276,9 +276,9 @@ export function createTradePlanner(initialShipment = {}) {
     tariffs.elements.code.value = shipment.hs || '';
     invalidateTariffs();
     resetLogistics();
-    get('#planningContext').textContent = shipment.product
-      ? `当前货物 · ${shipment.product}`
-      : '按目的市场查税率，用同一票货的报价对比运输方案。';
+    const context = get('#planningContext');
+    context.textContent = shipment.product ? `当前货物 · ${shipment.product}` : '';
+    context.hidden = !shipment.product;
   }
 
   function readComparison() {
@@ -320,7 +320,7 @@ export function createTradePlanner(initialShipment = {}) {
     quoteList.replaceChildren();
     addQuote({ label: '演示 · 全程海运', mode: 'ocean', scope: 'door-to-door', currency: 'USD', freight: 2900, extras: 750, transitDays: 38, handoffs: 1 });
     addQuote({ label: '演示 · 铁路＋公路', mode: 'multimodal', scope: 'door-to-door', currency: 'USD', freight: 3900, extras: 500, transitDays: 22, handoffs: 3, backup: true });
-    logisticsStatus.textContent = '已填入演示报价。';
+    logisticsStatus.textContent = '已填入演示报价';
   });
   clearExample.addEventListener('click', () => {
     resetLogistics();
@@ -332,7 +332,7 @@ export function createTradePlanner(initialShipment = {}) {
     invalidateTariffs();
     const { destination, code, threshold } = Object.fromEntries(new FormData(tariffs));
     if (!destination) {
-      tariffStatus.textContent = '请选择进口市场。';
+      tariffStatus.textContent = '请选择进口市场';
       return;
     }
     if (!['US', 'GB'].includes(destination)) {
@@ -370,11 +370,11 @@ export function createTradePlanner(initialShipment = {}) {
     invalidateComparison();
     const { shipment: basis, quotes, baseCurrency, deliveryLimitDays } = readComparison();
     if (Object.values(basis).some(value => !value)) {
-      logisticsStatus.textContent = '请填写共同起点、终点和货量，确认各报价基于同一票货。';
+      logisticsStatus.textContent = '请填写共同起点、终点和货量，确认各报价基于同一票货';
       return;
     }
     if (quotes.length < 2) {
-      logisticsStatus.textContent = '请至少为两个方案填写运费或时效。';
+      logisticsStatus.textContent = '请至少为两个方案填写运费或时效';
       return;
     }
 
@@ -389,9 +389,9 @@ export function createTradePlanner(initialShipment = {}) {
       try {
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]);
         fx = await fetchFxRates(baseCurrency, quoteCurrencies, { signal });
-        fxNote = `汇率来源 · ${FX_SOURCE.name}。银行结算价可能不同。`;
+        fxNote = `参考汇率 · ${FX_SOURCE.name}`;
       } catch {
-        fxNote = '暂时无法获取参考汇率。缺少汇率的报价仍显示原币金额。';
+        fxNote = '汇率暂不可用，保留原币金额';
       }
       if (fxRequest !== controller) return;
       fxRequest = null;
@@ -402,7 +402,7 @@ export function createTradePlanner(initialShipment = {}) {
       quotes, baseCurrency, deliveryLimitDays, today: localCalendarDate(), fx,
     });
     logisticsResults.append(renderComparison(result, basis, demo));
-    logisticsStatus.textContent = fxNote || '已比较所填方案。';
+    logisticsStatus.textContent = fxNote || '已比较所填方案';
     if (!root.hidden) logisticsStatus.scrollIntoView({ block: 'nearest' });
     if (fx) {
       const source = element('a', '查看参考汇率来源 ↗', 'case-link');

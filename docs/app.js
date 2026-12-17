@@ -1,4 +1,4 @@
-import { EXAMPLE_SHIPMENT, SOURCES, analyzeShipment, getLocalFollowUps, localAnswer } from './engine.js';
+import { EXAMPLE_SHIPMENT, REVIEW_REMINDER, SOURCES, analyzeShipment, getLocalFollowUps, localAnswer } from './engine.js';
 import { AI_CONFIG } from './ai-config.js';
 import { createTradePlanner } from './planning.js';
 import { createSessionStore } from './session-store.js';
@@ -27,7 +27,7 @@ $$('[data-icon]').forEach(element => { element.innerHTML = `<svg viewBox="0 0 24
 const STORAGE = { shipment:'borderwise-shipment-v1', report:'borderwise-report-v1', settings:'borderwise-settings-v1' };
 const PENDING_SIGN_OUT = 'borderwise-ai-sign-out-pending-v1';
 const getStored = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
-const setStored = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { toast('无法保存到本地浏览器，当前内容仍可使用。'); } };
+const setStored = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { toast('无法保存到本地浏览器，当前内容仍可使用'); } };
 try { localStorage.removeItem(STORAGE.settings); } catch { /* Ignore legacy settings when storage is unavailable. */ }
 let report = getStored(STORAGE.report) || null;
 let shipment = report?.input || getStored(STORAGE.shipment) || {};
@@ -53,25 +53,25 @@ const decisionWorkspace = createDecisionWorkspace($('#decisionDialog'), {
   getContext: decision => ({ shipment, logistics: decisionContext(decision) }),
   askAgent(decision, scope) {
     if (scope === 'documents') {
-      return askSkill('请复核本票的单证差异，按优先级列出证据和补正事项。',
+      return askSkill('请复核本票的单证差异，按优先级列出证据和补正事项',
         { kind: 'documents', documents: decision.documents }, summarizeDocumentAudit(decision.documents));
     }
-    if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试。';
-    if (!canUseAI()) return '连接 AI 后可发送，当前可在本地生成综合报告。';
+    if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试';
+    if (!canUseAI()) return '连接 AI 后可发送，本地报告可直接生成';
     const logistics = decisionContext(decision);
     if (new TextEncoder().encode(JSON.stringify(logistics)).byteLength > 8 * 1024) {
-      return '本次字段较多，请简化长文本后再发送。仍可生成本地综合报告。';
+      return '字段较多，请简化后再发送';
     }
     closeDialogs(false);
-    void sendQuestion('请综合分析本票货的贸易合规、运输方案、单证差异、物流风险和落地成本，列出优先核对事项。', { logistics });
+    void sendQuestion('请综合分析本票货的贸易合规、运输方案、单证差异、物流风险和落地成本，列出优先核对事项', { logistics });
     return '';
   },
 });
 const routeWorkspace = createRouteWorkspace($('#routeDialog'), route => askSkill(
-  '请解释已生成的物流路线、适用条件与应人工确认的事项。请沿用给定的费用和时效。', { kind: 'route', route }, route));
+  '请根据给定的费用和时效，解释路线适用条件及待核对事项', { kind: 'route', route }, route));
 const customsWorkspace = createCustomsWorkspace($('#customsDialog'), () => ({
   shipment, documents: auditDocuments(decisionWorkspace.snapshot().documents),
-}), (customs, report) => askSkill('请复核这份关务前置审核记录，说明申报前需先核实的证据和风险。',
+}), (customs, report) => askSkill('请复核这份关务前置审核记录，说明申报前需先核实的证据和风险',
   { kind: 'customs', customs, documents: decisionWorkspace.snapshot().documents }, report));
 const webSearchToggle = $('#webSearchToggle');
 const mobileLayout = matchMedia('(max-width: 760px)');
@@ -169,10 +169,10 @@ function showCustoms() {
 }
 
 function askSkill(question, skill, summary) {
-  if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试。';
-  if (!canUseAI()) return '连接 AI 后可发送，本地报告已可查看。';
+  if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试';
+  if (!canUseAI()) return '连接 AI 后可发送，本地报告已可查看';
   const logistics = { date: localCalendarDate(), skill };
-  if (new TextEncoder().encode(JSON.stringify(logistics)).byteLength > 8 * 1024) return '字段较多，请简化单证或复核记录后再发送。';
+  if (new TextEncoder().encode(JSON.stringify(logistics)).byteLength > 8 * 1024) return '字段较多，请简化单证或复核记录后再发送';
   closeDialogs(false);
   void sendQuestion(question, { logistics, skillSummary: { kind: skill.kind, result: summary } });
   return '';
@@ -199,7 +199,7 @@ function cancelVerification() {
 }
 
 function showConnectionState() {
-  if (aiConnection === 'unavailable') connectionStatus('暂时无法确认 AI 连接。', true);
+  if (aiConnection === 'unavailable') connectionStatus('暂时无法确认 AI 连接', true);
   else connectionStatus(canUseAI() ? 'AI 已连接' : '');
 }
 
@@ -269,7 +269,7 @@ async function disconnectAISession() {
   aiConnection = disconnected ? 'local' : 'unavailable';
   updateMode();
   if (!$('#settingsDialog').hidden) {
-    connectionStatus(disconnected ? 'AI 已断开' : '无法断开 AI，请重试。', !disconnected);
+    connectionStatus(disconnected ? 'AI 已断开' : '无法断开 AI，请重试', !disconnected);
     const focused = document.activeElement;
     if (focused === document.body || focused === $('#disconnectAI')) {
       (disconnected ? $('#settingsForm').elements.token : $('#disconnectAI')).focus();
@@ -351,7 +351,7 @@ function updatePanel() {
   if (pending.length > 5 || !pending.length) {
     const note = document.createElement('p');
     note.className = 'review-panel-note';
-    note.textContent = pending.length ? `另有 ${pending.length - 5} 项待复核` : '所有事项均已标记为人工复核。';
+    note.textContent = pending.length ? `另有 ${pending.length - 5} 项待复核` : '所有事项均已标记为人工复核';
     list.append(note);
   }
 }
@@ -378,27 +378,29 @@ function addMessage(kind, content) {
 function addReport(current, shouldScroll = true) {
   const previous = $$('.report-review-hint', $('#messages')).at(-1);
   if (previous) {
-    previous.textContent = '历史版本。请在最新清单更新复核进度。';
+    previous.textContent = '历史清单，复核进度请在最新清单更新';
+    previous.hidden = false;
     $$('.review-toggle input', previous.closest('.report-preview')).forEach(input => { input.disabled = true; });
   }
-  const { node, text } = addMessage('report-message', '资料已整理。以下是辅助复核线索，不代表已经合规、已通过制裁筛查或可直接申报。');
+  const { node, text } = addMessage('report-message', '申报前请人工复核');
   const preview = document.createElement('div'); preview.className = 'report-preview';
   const title = document.createElement('h4'); title.textContent = `货物复核清单 · ${current.checks.length} 项`;
   title.tabIndex = -1;
-  const desc = document.createElement('p'); desc.textContent = '请结合真实货物、目的地规则与官方来源逐项核实。缺少提示不等于没有风险。';
   const summary = document.createElement('p');
   summary.className = 'report-review-summary';
   summary.textContent = reviewSummary(current);
   const hint = document.createElement('p');
   hint.className = 'report-review-hint';
-  hint.textContent = '逐项勾选已由人工核实的内容，进度保存在本机。';
+  hint.hidden = true;
   const list = document.createElement('ul');
   const reviewed = reviewedChecks(current);
   for (const check of orderedChecks(current)) {
     const item = document.createElement('li');
     const heading = document.createElement('strong'); heading.textContent = `【${levelLabel(check.level)}】${check.title}`;
-    const explanation = document.createElement('p'); explanation.textContent = check.detail || '';
-    const action = document.createElement('p'); action.textContent = `下一步：${check.action || '请人工核实。'}`;
+    const explanation = document.createElement('p');
+    explanation.textContent = (check.detail || '').replace(' ' + REVIEW_REMINDER, '').replace(/。$/, '');
+    const action = document.createElement('p');
+    action.textContent = `下一步：${(check.action || '请人工核实').replace(/。$/, '')}`;
     item.append(heading, explanation, action);
     const source = SOURCES.find(entry => entry.id === check.sourceId);
     if (source) { const link = document.createElement('a'); link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = `查询入口：${source.title} ↗`; item.append(link); }
@@ -422,7 +424,7 @@ function addReport(current, shouldScroll = true) {
     list.append(item);
   }
   const download = document.createElement('button'); download.type = 'button'; download.className = 'report-download'; download.textContent = '下载完整复核清单'; download.addEventListener('click', () => downloadReport(current));
-  preview.append(title, desc, summary, hint, list, download); text.append(preview);
+  preview.append(title, summary, hint, list, download); text.append(preview);
   if (shouldScroll) scrollToMessage(node);
 }
 function canUseAI() {
@@ -568,7 +570,7 @@ function localWorkflowAnswer(question, shipment) {
   const notes = alerts.slice(0, 3).map(item => `${item.title} · ${item.action}`);
   if (tracking && /船期|到港|\bETA\b/i.test(question)) {
     return ['记录中的到港日期：计划 ' + (tracking.planned || '待补') + '，预计 ' + (tracking.estimated || '待补') +
-      '，实际 ' + (tracking.actual || '待补') + '。', ...notes, '请向承运商核对最新状态。'].join('\n');
+      '，实际 ' + (tracking.actual || '待补') + '', ...notes, '请向承运商核对最新状态'].join('\n');
   }
   if (incident) return [incident.title, ...incident.steps.map(step => `• ${step}`), ...notes].join('\n');
   return [
@@ -662,10 +664,6 @@ function addAgentRecord(node, { steps = [], sources = [] }) {
 function showModelAnswer(message, turn) {
   message.mode.textContent = 'AI 助手';
   renderMarkdown(message.text, turn.answer, turn.sources);
-  const note = document.createElement('p');
-  note.className = 'ai-note';
-  note.textContent = '模型输出可能出错，请按适用日期和完整税则逐项人工复核。';
-  message.text.append(note);
   addAgentRecord(message.node, turn);
   addPlanningLinks(message.node, turn.question);
 }
@@ -678,7 +676,7 @@ async function sendQuestion(question, { logistics: providedLogistics, skillSumma
   const content = redactToken(question.trim(), redactionToken);
   if (!content || activeReply) return;
   if (activeSessionCheck || endingAISession) {
-    toast('正在处理 AI 连接，请稍后发送。');
+    toast('正在处理 AI 连接，请稍后发送');
     return;
   }
   $('#chatInput').value = '';
@@ -686,7 +684,7 @@ async function sendQuestion(question, { logistics: providedLogistics, skillSumma
   const currentShipment = shipment;
   if (!canUseAI()) {
     const message = addMessage('assistant', '');
-    const note = aiConnection === 'unavailable' ? '暂时无法确认 AI 连接，本次由本地助手回答。' : '';
+    const note = aiConnection === 'unavailable' ? '暂时无法确认 AI 连接，本次由本地助手回答' : '';
     showLocalAnswer(message, content, currentShipment, note);
     scrollToMessage(message.node);
     return;
@@ -725,27 +723,27 @@ async function sendQuestion(question, { logistics: providedLogistics, skillSumma
     if (controller.signal.aborted) return;
     if (response.status === 401) {
       aiConnection = 'local';
-      if (!$('#settingsDialog').hidden && !activeVerification) connectionStatus('AI 连接已失效，请重新验证 Token。', true);
-      showLocalAnswer(message, content, currentShipment, 'AI 连接已失效，本次由本地助手回答。');
+      if (!$('#settingsDialog').hidden && !activeVerification) connectionStatus('AI 连接已失效，请重新验证 Token', true);
+      showLocalAnswer(message, content, currentShipment, 'AI 连接已失效，本次由本地助手回答');
       return;
     }
     const payload = await response.json();
     if (controller.signal.aborted) return;
     if (response.status === 503 && payload?.code === 'web_search_unconfigured') {
-      showLocalAnswer(message, content, currentShipment, '当前 AI 服务尚未配置联网搜索。');
+      showLocalAnswer(message, content, currentShipment, '当前 AI 服务尚未配置联网搜索');
       return;
     }
-    if (!response.ok || typeof payload.answer !== 'string' || !payload.answer.trim()) throw new Error('AI 服务未返回有效内容。');
+    if (!response.ok || typeof payload.answer !== 'string' || !payload.answer.trim()) throw new Error('AI 服务未返回有效内容');
     const answer = redactToken(payload.answer, token);
     const { body, followUps } = splitFollowUps(answer.trim());
-    if (!body) throw new Error('AI 服务未返回有效内容。');
+    if (!body) throw new Error('AI 服务未返回有效内容');
     const turn = { question: content, answer: body, mode: 'ai', scope: workerUrl, steps: payload.steps, sources: payload.sources };
-    if (!sessionStore.append(turn, token)) throw new Error('AI 服务未返回有效内容。');
+    if (!sessionStore.append(turn, token)) throw new Error('AI 服务未返回有效内容');
     showModelAnswer(message, sessionStore.turns().at(-1));
     addFollowUps(message.node, followUps.length ? followUps : getLocalFollowUps(content, currentShipment));
   } catch {
     if (!controller.signal.aborted) {
-      showLocalAnswer(message, content, currentShipment, 'AI 服务未能回答，本次已切换为本地回答。可在设置中检查连接。');
+      showLocalAnswer(message, content, currentShipment, '本次使用本地回答，可在设置中检查 AI 连接');
     }
   } finally {
     activeReply = null;
@@ -780,7 +778,7 @@ $('#newTask').addEventListener('click', () => {
   const decision = decisionWorkspace.snapshot();
   if ((report || workflow.snapshot() || planner.snapshot() || decision.documents.length || Object.keys(decision.cost).length ||
       customsWorkspace.hasDraft() || routeWorkspace.hasDraft()) &&
-      !window.confirm('开始新分析会清除当前的清单、物流记录、报价和综合决策草稿。继续吗？')) return;
+      !window.confirm('继续并清除当前清单、物流记录、报价和草稿？')) return;
   activeReply?.abort();
   sessionStore.clear();
   shipment = {}; report = null; setStored(STORAGE.shipment, shipment); setStored(STORAGE.report, report); clearMessages(); updatePanel(); setMobileMenu(false); $('#chatInput').focus(); toast('已开启新分析');
@@ -810,21 +808,21 @@ $('#toolCustoms').addEventListener('click', showCustoms);
 $('#askAgentAboutQuotes').addEventListener('click', () => {
   const status = $('#logisticsStatus');
   if (!planner.snapshot()) {
-    status.textContent = '请填写共同起讫点、货量和至少两个实际运输方案。';
+    status.textContent = '请填写共同起讫点、货量和至少两个实际运输方案';
     return;
   }
   if (activeSessionCheck || endingAISession) {
-    status.textContent = '正在处理 AI 连接，请稍后重试。';
+    status.textContent = '正在处理 AI 连接，请稍后重试';
     return;
   }
   if (!canUseAI()) {
-    status.textContent = '连接 AI 后可以在对话中分析，也可直接在此比较成本与时效。';
+    status.textContent = '连接 AI 后可以在对话中分析，也可直接在此比较成本与时效';
     return;
   }
   if (activeReply) return;
   closeDialogs(false);
   $('#chatInput').focus();
-  sendQuestion('请比较我录入的运输报价，说明成本、时效、适用范围和待确认的费用。');
+  sendQuestion('请比较我录入的运输报价，说明成本、时效、适用范围和待确认的费用');
 });
 $('#toolSources').addEventListener('click', showSources);
 $('#navSources').addEventListener('click', showSources); $('#topSources').addEventListener('click', showSources); $('#moreSources').addEventListener('click', showSources);
@@ -894,10 +892,10 @@ shipmentFile.addEventListener('change', async () => {
       input.value = value;
       filled++;
     }
-    const summary = filled ? `已填入 ${filled} 项。请核对资料，再生成复核清单。` : '未找到可自动填写的字段。可手动填写，或尝试其他文件。';
-    shipmentImportStatus.textContent = skipped ? summary + ` ${skipped} 项有多个值、过长或已手动修改，请核对。` : summary;
+    const summary = filled ? `已填入 ${filled} 项，请核对` : '未识别到字段，请换文件或手动填写';
+    shipmentImportStatus.textContent = skipped ? summary + ` ${skipped} 项有多个值、过长或已手动修改，请核对` : summary;
   } catch (error) {
-    if (isCurrent()) shipmentImportStatus.textContent = /[\u3400-\u9fff]/.test(error.message) ? error.message : '无法读取此文件。请确认文件完整、格式正确，再试一次。';
+    if (isCurrent()) shipmentImportStatus.textContent = /[\u3400-\u9fff]/.test(error.message) ? error.message : '无法读取文件，请核对格式';
   }
 });
 $('#fillExample').addEventListener('click', () => {
@@ -951,13 +949,13 @@ $('#settingsForm').addEventListener('submit', async event => {
   event.preventDefault();
   if (activeVerification || activeSessionCheck || endingAISession) return;
   if (!supportsAISession) {
-    connectionStatus('请在 Borderwise 的 Cloudflare 站点验证 Token。', true);
+    connectionStatus('请在 Borderwise 的 Cloudflare 站点验证 Token', true);
     return;
   }
   const tokenInput = event.currentTarget.elements.token;
   const token = tokenInput.value;
   if (!/^[\x21-\x7e]{1,512}$/.test(token)) {
-    connectionStatus('请输入 1–512 位无空格的 ASCII Token。', true);
+    connectionStatus('请输入 1–512 位无空格的 ASCII Token', true);
     tokenInput.focus();
     return;
   }
@@ -971,7 +969,7 @@ $('#settingsForm').addEventListener('submit', async event => {
     const response = await sessionRequest('verify_token', { signal, token });
     if (activeVerification !== controller) return;
     if (response.status === 401) {
-      connectionStatus('Token 无效，请核对后重试。', true);
+      connectionStatus('Token 无效，请核对后重试', true);
       tokenInput.focus();
       return;
     }
@@ -982,7 +980,7 @@ $('#settingsForm').addEventListener('submit', async event => {
     const { connected } = await status.json();
     if (activeVerification !== controller) return;
     if (connected !== true) {
-      connectionStatus('Token 已验证，但未能建立浏览器会话。', true);
+      connectionStatus('Token 已验证，但未能建立浏览器会话', true);
       return;
     }
 
@@ -994,7 +992,7 @@ $('#settingsForm').addEventListener('submit', async event => {
     closeDialogs();
     toast('Token 已验证，AI 已连接');
   } catch {
-    if (activeVerification === controller) connectionStatus('暂时无法验证 Token，请稍后重试。', true);
+    if (activeVerification === controller) connectionStatus('暂时无法验证 Token，请稍后重试', true);
   } finally {
     if (activeVerification === controller) cancelVerification();
   }
@@ -1002,10 +1000,10 @@ $('#settingsForm').addEventListener('submit', async event => {
 $('#disconnectAI').addEventListener('click', async () => {
   if (endingAISession) return;
   const disconnected = await disconnectAISession();
-  toast(disconnected ? '已切换到本地模式' : '无法断开 AI，请重试。');
+  toast(disconnected ? '已切换到本地模式' : '无法断开 AI，请重试');
 });
 $('#clearData').addEventListener('click', async () => {
-  if (endingAISession || !window.confirm('确定断开 AI 并清除货物资料、清单、物流资料、综合决策草稿和当前标签页的对话？此操作不可撤销。')) return;
+  if (endingAISession || !window.confirm('确定断开 AI 并清除本机记录和当前对话？此操作不可撤销')) return;
   const signOut = disconnectAISession();
   Object.values(STORAGE).forEach(key => { try { localStorage.removeItem(key); } catch {} });
   sessionStore.clear();
@@ -1016,7 +1014,7 @@ $('#clearData').addEventListener('click', async () => {
   customsWorkspace.clear();
   routeWorkspace.clear();
   workflow.setShipment(shipment);
-  toast(await signOut ? '本网站的本地数据已清除' : '本地数据已清除，无法断开 AI，请重试。');
+  toast(await signOut ? '本网站的本地数据已清除' : '本地数据已清除，无法断开 AI，请重试');
 });
 updatePanel(); updateMode();
 if (report && Array.isArray(report.checks)) addReport(report, false);

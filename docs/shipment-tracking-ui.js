@@ -3,7 +3,7 @@ import { mergeTrackingEvents, normalizeTracking, readDcsaEvents, trackingCalls, 
 export function createTrackingPanel(root, onChange) {
   root.innerHTML = `
     <h3 id="trackingTitle">到港追踪与预警</h3>
-    <p>填入承运商更新，或导入同一票货的 DCSA Track &amp; Trace JSON。按港口当地日期填写。记录保存在此浏览器，相关 AI 提问只附带港口和日期摘要。</p>
+    <p>手填港口当地日期，或导入同票 DCSA JSON · 记录留在本地</p>
     <form class="form-grid" data-tracking-form>
       <label>目的港 UN/LOCODE<input name="port" maxlength="5" placeholder="例：DEHAM" autocapitalize="characters"></label>
       <label>最晚到港日<input type="date" name="deadline"></label>
@@ -50,7 +50,7 @@ export function createTrackingPanel(root, onChange) {
     const dates = [['计划', summary.planned], ['预计', summary.estimated], ['实际', summary.actual]]
       .map(([label, day]) => label + ' ' + (day || '待补')).join(' · ');
     root.querySelector('[data-tracking-summary]').textContent = state.events.length || summary.planned || summary.estimated || summary.actual ?
-      (summary.port ? summary.port + ' · ' : '') + dates + '。手动日期优先。' : '';
+      (summary.port ? summary.port + ' · ' : '') + dates + ' · 手填日期优先' : '';
     history.hidden = !state.events.length;
     clear.disabled = !state.events.length;
     const labels = { ACT: '实际', EST: '预计', PLN: '计划', ARRI: '到港', DEPA: '离港' };
@@ -77,22 +77,22 @@ export function createTrackingPanel(root, onChange) {
     const run = ++loadRun;
     status.textContent = '正在读取追踪事件…';
     try {
-      if (!file.size || file.size > 512 * 1024) throw new Error('请选择不超过 512 KB 的非空 JSON 文件。');
+      if (!file.size || file.size > 512 * 1024) throw new Error('请选择不超过 512 KB 的非空 JSON 文件');
       const imported = readDcsaEvents(JSON.parse(await file.text()));
       if (run !== loadRun || root.closest('[role=dialog]')?.hidden) return;
       state.events = mergeTrackingEvents(state.events, imported);
-      status.textContent = '已读取 ' + imported.length + ' 条可用事件。请核对对应的目的港、挂靠和本票货。';
+      status.textContent = '已读取 ' + imported.length + ' 条事件，请核对目的港和挂靠记录';
       render();
       onChange();
     } catch (error) {
-      if (run === loadRun) status.textContent = error instanceof SyntaxError ? '无法解析 JSON 文件。' : error.message;
+      if (run === loadRun) status.textContent = error instanceof SyntaxError ? '无法解析 JSON 文件' : error.message;
     }
   });
   clear.addEventListener('click', () => {
     loadRun++;
     state.events = [];
     state.call = '';
-    status.textContent = '已清除导入事件，保留手动日期。';
+    status.textContent = '已清除导入事件，保留手动日期';
     render();
     onChange();
   });

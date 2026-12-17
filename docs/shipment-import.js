@@ -143,17 +143,17 @@ export function rowsFromText(text, csv = false, labels = fieldsByLabel) {
   const normalized = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   if (!csv) {
     const lines = normalized.split('\n', 6001);
-    if (lines.length > 6000) throw new Error('文件包含过多行。请拆分文件后重试。');
+    if (lines.length > 6000) throw new Error('行数过多，请拆分文件');
     return lines.map(line => line.split(/\t+| {2,}/, 160).map(cell => cell.trim()));
   }
   const candidates = [',', ';', '\t'].map(delimiter => parseDelimited(normalized, delimiter));
-  if (candidates.every(rows => !rows.length)) throw new Error('文件包含过多行或列。请拆分文件后重试。');
+  if (candidates.every(rows => !rows.length)) throw new Error('行数或列数过多，请拆分文件');
   const score = rows => rows.slice(0, 25).reduce((sum, row) => sum + row.filter(cell => lookupLabel(cell, labels)).length, 0);
   return candidates.reduce((best, rows) => score(rows) > score(best) ? rows : best);
 }
 
 export async function readShipmentFile(file, { audit = false } = {}) {
-  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('请选择非空且不超过 10 MB 的文件。');
+  if (!file.size || file.size > 10 * 1024 * 1024) throw new Error('请选择非空且不超过 10 MB 的文件');
   const extension = file.name.toLowerCase().split('.').at(-1);
   const labels = audit ? auditLabels : fieldsByLabel;
   let rows;
@@ -172,7 +172,7 @@ export async function readShipmentFile(file, { audit = false } = {}) {
     const { readDocumentRows } = await import('./shipment-file-readers.js');
     rows = await readDocumentRows(await file.arrayBuffer(), extension);
   } else {
-    throw new Error('请选择 PDF、Word（.docx）、Excel（.xlsx）、CSV 或 TXT 文件。');
+    throw new Error('请选择 PDF、Word（.docx）、Excel（.xlsx）、CSV 或 TXT 文件');
   }
   return extractShipmentFields(rows, labels);
 }

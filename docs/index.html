@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0d0d0d">
-  <meta name="description" content="Borderwise 跨境合规工作台：整理报关资料，生成谨慎的人工复核清单。">
+  <meta name="description" content="Borderwise 跨境合规工作台，核对单证、查询关税、规划运输路线">
   <title>Borderwise · 跨境合规工作台</title>
   <meta property="og:type" content="website">
   <meta property="og:title" content="Borderwise · 跨境合规工作台">
-  <meta property="og:description" content="跨境贸易 AI 工作台。整理报关资料、查询关税、比较运输报价，并梳理物流风险与复核事项。">
+  <meta property="og:description" content="跨境贸易 AI 工作台，整理报关资料、查询关税、比较运输报价，并梳理物流风险与复核事项">
   <meta property="og:url" content="https://borderwise.pages.dev/">
   <meta property="og:image" content="https://borderwise.pages.dev/assets/borderwise-share.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -69,7 +69,6 @@
         <span class="brand-mark"><img src="./assets/round-tree.webp" alt="" width="25" height="25"></span>
         <span class="brand-wordmark" lang="en">BORDERWISE</span>
       </a>
-      <strong class="workspace-title">合规助手</strong>
       <div class="topbar-actions">
         <span class="mode-indicator" id="modeLabel" role="status">本地模式</span>
         <button class="top-icon mobile-search" type="button" id="topSearch" aria-label="查找工具"><span class="icon" data-icon="search"></span></button>
@@ -94,8 +93,7 @@
                 <button class="send-button" type="submit" aria-label="发送问题"><span class="icon" data-icon="arrow-up"></span></button>
               </div>
             </form>
-            <button type="button" class="connect-ai-hint" id="connectAIHint" hidden>在设置输入Token666999，启用 AI</button>
-            <p class="composer-note">仅供辅助，不构成法律意见或报关结论</p>
+            <button type="button" class="connect-ai-hint" id="connectAIHint" hidden>连接 AI</button>
           </div>
           <section class="workbench-tools" aria-labelledby="workbenchToolsTitle">
             <h2 id="workbenchToolsTitle">业务工具</h2>
@@ -171,12 +169,12 @@
   <div class="shipment-import">
     <button type="button" class="secondary-button" id="importShipment" aria-describedby="shipmentImportHelp"><span class="icon" data-icon="file"></span> 导入文件自动填写</button>
     <input type="file" id="shipmentFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt" hidden>
-    <p id="shipmentImportHelp">支持文字版 PDF、Word、Excel、CSV 和 TXT（最多 10 MB）。文件只在浏览器中读取。</p>
+    <p id="shipmentImportHelp">PDF（文字版）、DOCX、XLSX、CSV、TSV、TXT · 10 MB 以内 · 本地读取</p>
     <p id="shipmentImportStatus" role="status"></p>
   </div>
   <form id="caseForm"><div class="form-grid">
     <label>商品名称 <span>*</span><input name="product" placeholder="例：汽车用铝制零件" maxlength="250"></label>
-    <label>HS 编码 <small>可选</small><input name="hs" placeholder="例：请填写已有编码" maxlength="30"></label>
+    <label>HS 编码<input name="hs" placeholder="例：请填写已有编码" maxlength="30"></label>
     <label>原产地 <input name="origin" placeholder="例：中国" maxlength="100"></label>
     <label>出口地 <input name="exportCountry" placeholder="例：中国" maxlength="100"></label>
     <label>目的地 <input name="destination" placeholder="例：德国 / EU" maxlength="100"></label>
@@ -188,12 +186,12 @@
     <label class="full">商品材质与用途 <input name="material" placeholder="例：铝合金，用于车辆零部件" maxlength="500"></label>
     <label class="full">已有单证 <input name="documents" placeholder="例：商业发票、装箱单；未知请留空" maxlength="500"></label>
     <label class="full">其他说明 <textarea name="notes" rows="2" placeholder="例如途经国家、转运地、特殊材料等" maxlength="1000"></textarea></label>
-  </div><div class="form-hint"><span class="icon" data-icon="shield"></span> 默认仅在浏览器内处理；如启用 AI 对话，相关资料会发送至你配置的服务。</div><div class="dialog-actions"><button type="button" class="secondary-button" id="fillExample">填入演示数据</button><button type="submit" class="primary-button">生成复核清单 <span>→</span></button></div></form>
+  </div><div class="dialog-actions"><button type="button" class="secondary-button" id="fillExample">填入演示数据</button><button type="submit" class="primary-button">生成复核清单 <span>→</span></button></div></form>
 </section>
 
 <section class="dialog planning-dialog" id="planningDialog" role="dialog" aria-modal="true" aria-labelledby="planningTitle" hidden>
   <div class="dialog-header">
-    <div><h2 id="planningTitle">关税与运输比价</h2><p id="planningContext">按目的市场查税率，用同一票货的报价对比运输方案</p></div>
+    <div><h2 id="planningTitle">关税与运输比价</h2><p id="planningContext" hidden></p></div>
     <button class="close-button" data-close aria-label="关闭">×</button>
   </div>
   <div class="planning-tabs" role="group" aria-label="选择分析工具">
@@ -202,7 +200,6 @@
   </div>
   <section id="tradeTariffSection" aria-labelledby="tradeTariffTitle">
     <h3 class="sr-only" id="tradeTariffTitle">目的地关税</h3>
-    <p class="planning-help"></p>
     <form id="tradeTariffForm">
       <div class="form-grid planning-fields">
         <label>进口市场
@@ -217,7 +214,7 @@
         <label>HS / 进口税则编码 <input name="code" inputmode="decimal" maxlength="20" placeholder="如 6109.10 或 6109100010"></label>
         <label>税率关注线（%） <input name="threshold" type="number" min="0" max="1000" step="any" value="10"></label>
       </div>
-      <p class="planning-help">关注线由你设定。联网时仅发送所选市场与编码。所得税率用于筛查，实际税额仍需核验。</p>
+      <p class="planning-help">基础税率供参考，联网仅发送市场与编码</p>
       <div class="planning-actions">
         <button class="primary-button" type="submit" id="lookupTariff">联网查询</button>
         <a class="case-link" id="tariffOfficialLink" href="https://trade.ec.europa.eu/access-to-markets/en/home" target="_blank" rel="noopener noreferrer">打开官方查询 ↗</a>
@@ -228,7 +225,7 @@
   </section>
   <section id="tradeLogisticsSection" aria-labelledby="tradeLogisticsTitle" hidden>
     <h3 class="sr-only" id="tradeLogisticsTitle">运输方案与风险</h3>
-    <p class="planning-help">录入同一起讫点、同一货量的报价。本地比价仅联网换算币种，也可将实际报价交给已连接的 AI 分析。</p>
+    <p class="planning-help">仅比较同起讫点、同货量的报价</p>
     <form id="tradeLogisticsForm">
       <div class="form-grid planning-fields">
         <label>起点 <input name="from" maxlength="120" placeholder="港口、机场或城市"></label>
@@ -241,7 +238,6 @@
         <a href="https://www.maersk.com/support/faqs/how-to-lookup-rates" target="_blank" rel="noopener noreferrer">Maersk 海运询价 ↗</a>
         <a href="https://www.freightos.com/freight-resources/freight-rate-calculator-free-tool/" target="_blank" rel="noopener noreferrer">Freightos 运价参考 ↗</a>
       </div>
-      <p class="planning-help"></p>
       <div id="quoteOptions" class="quote-options"></div>
       <div class="planning-actions">
         <button type="button" class="secondary-button" id="addQuote">添加方案</button>
@@ -285,18 +281,18 @@
     </div>
     <p class="decision-help" data-route-place-status role="status"></p>
     <div class="route-place-options" data-route-places></div>
-    <p class="decision-help">地点数据来自 <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>。</p>
+    <p class="decision-help">地点数据 <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a></p>
     <div class="form-grid">
       <label>运输模型<select name="method"><option value="road">公路多站优化</option><option value="network">多式联运</option></select></label>
       <label>优化目标<select name="goal"></select></label>
       <label>最长时限（小时，可选）<input name="deadline" type="number" min="0.01" max="10000" step="any"></label>
-      <label class="full">节点 <small>每行填「名称 | 经度 | 纬度」。首行为起点，末行为终点。</small><textarea name="nodes" rows="4" maxlength="1600" required placeholder="Rotterdam | 4.48 | 51.92"></textarea></label>
+      <label class="full">节点 <small>每行：名称 | 经度 | 纬度 · 首尾为起终点</small><textarea name="nodes" rows="4" maxlength="1600" required placeholder="Rotterdam | 4.48 | 51.92"></textarea></label>
     </div>
-    <p class="decision-help" data-route-road>公路模型会优化中途站顺序。地点查询使用 Open-Meteo / GeoNames，公路计算向 OSRM 发送坐标，地图使用 OpenStreetMap。</p>
+    <p class="decision-help" data-route-road>公路计算仅向 OSRM 提交坐标</p>
     <section class="form-grid" data-route-legs hidden>
       <label>统一币种<input name="currency" maxlength="3" placeholder="USD"></label>
       <label>不同方式换装时间（小时）<input name="transfer" type="number" min="0" max="1000" step="any"></label>
-      <label class="full">可用运输段 <small>每行填「起点 | 终点 | 方式 | 费用 | 小时」，方式用 road、ocean、rail 或 air。</small><textarea name="legs" rows="5" maxlength="4500"></textarea></label>
+      <label class="full">可用运输段 <small>每行：起点 | 终点 | 方式 | 费用 | 小时 · road / ocean / rail / air</small><textarea name="legs" rows="5" maxlength="4500"></textarea></label>
       <label>费用来源<select name="source"><option value="entered">本次录入的运输段</option><option value="example">演示运输段</option></select></label>
     </section>
     <div class="dialog-actions">
@@ -316,7 +312,7 @@
     <label>业务流向 <select name="flow"><option value="">请选择</option></select></label>
     <div data-customs-fields></div>
     <details><summary>八项审核依据</summary><div class="form-grid" data-customs-evidence></div></details>
-    <p class="decision-help">已计入成交价的运保费填 0，其他费用按实际估价口径填写。记录用于申报前人工复核。</p>
+    <p class="decision-help">已计入成交价的运保费填 0</p>
     <div class="dialog-actions"><button type="submit" class="primary-button">生成关务审核报告</button></div>
   </form>
   <p class="decision-help" data-customs-status role="status"></p>
@@ -328,14 +324,14 @@
   <div class="dialog-header"><div><h2 id="decisionTitle" tabindex="-1">综合决策</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
   <form class="decision-section" id="auditDocumentsForm" aria-labelledby="auditDocumentsTitle">
     <h3 id="auditDocumentsTitle">单证交叉审核</h3>
-    <p class="decision-help">按同一票货和同一 SKU 核对单据。支持文字版 PDF、DOCX、XLSX、CSV、TSV 和 TXT。</p>
+    <p class="decision-help">同一票货、同一 SKU · PDF（文字版）、DOCX、XLSX、CSV、TSV、TXT</p>
     <input type="file" id="auditDocumentFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt" hidden>
     <p class="decision-help" id="auditDocumentStatus" role="status"></p>
     <div id="documentSections"></div>
   </form>
   <form class="decision-section" id="landedCostForm" aria-labelledby="landedCostTitle">
     <h3 id="landedCostTitle">落地成本</h3>
-    <p class="decision-help">按统一币种录入已核实的费用，最多两位小数。确认无该费用时填 0，未知则留空。按实际承担的费用填报一次，以免与报价重复记账。</p>
+    <p class="decision-help">统一币种、最多两位小数 · 无费用填 0，未知留空</p>
     <div class="form-grid">
       <label>统一币种<input name="currency" placeholder="USD" maxlength="3"></label>
       <div class="form-grid full" id="landedCostFields"></div>
@@ -348,20 +344,20 @@
     <button type="button" class="secondary-button" id="askTradeDecision" aria-describedby="decisionShareHelp">发送字段给 AI 分析</button>
     <button type="button" class="primary-button" id="runTradeDecision">生成综合报告</button>
   </div>
-  <p class="decision-help" id="decisionShareHelp">资料暂存于当前页面。点击发送会提交表单字段及本票货的物流资料，原文件只在本地读取。</p>
+  <p class="decision-help" id="decisionShareHelp">向 AI 发送表单字段及物流资料，原件留在本地</p>
   <p class="decision-help" id="decisionNotice" role="status"></p>
   <div id="decisionResults" class="decision-results" tabindex="-1" role="region" aria-label="综合报告"></div>
 </section>
 
 <section class="dialog compact-dialog" id="sourcesDialog" role="dialog" aria-modal="true" aria-labelledby="sourcesTitle" hidden>
-  <div class="dialog-header"><div><h2 id="sourcesTitle">官方资料库</h2><p></p></div><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <div class="dialog-header"><div><h2 id="sourcesTitle">官方资料库</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
   <div class="resource-list">
-    <a href="https://trade.ec.europa.eu/access-to-markets/en/home" target="_blank" rel="noopener noreferrer"><span><strong>欧盟 Access2Markets</strong><small>查询商品贸易条件、关税及程序等信息</small></span><b>↗</b></a>
-    <a href="https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en" target="_blank" rel="noopener noreferrer"><span><strong>欧盟 CBAM 官方页面</strong><small>碳边境调节机制政策与实施资料</small></span><b>↗</b></a>
-    <a href="https://ofac.treasury.gov/sanctions-list-service" target="_blank" rel="noopener noreferrer"><span><strong>美国 OFAC 制裁名单服务</strong><small>官方名单数据与查询入口</small></span><b>↗</b></a>
-    <a href="https://online.customs.gov.cn/static/pages/mySearch.html" target="_blank" rel="noopener noreferrer"><span><strong>中国海关政务服务查询</strong><small>税则、税率及归类决定等查询入口</small></span><b>↗</b></a>
-    <a href="https://www.wcoomd.org/en/topics/nomenclature/overview/what-is-the-harmonized-system.aspx" target="_blank" rel="noopener noreferrer"><span><strong>世界海关组织 HS 介绍</strong><small>了解协调制度；具体编码需查询适用税则</small></span><b>↗</b></a>
-  </div><div class="notice-box"></div>
+    <a href="https://trade.ec.europa.eu/access-to-markets/en/home" target="_blank" rel="noopener noreferrer"><span><strong>欧盟 Access2Markets</strong></span><b>↗</b></a>
+    <a href="https://taxation-customs.ec.europa.eu/carbon-border-adjustment-mechanism_en" target="_blank" rel="noopener noreferrer"><span><strong>欧盟 CBAM 官方页面</strong></span><b>↗</b></a>
+    <a href="https://ofac.treasury.gov/sanctions-list-service" target="_blank" rel="noopener noreferrer"><span><strong>美国 OFAC 制裁名单服务</strong></span><b>↗</b></a>
+    <a href="https://online.customs.gov.cn/static/pages/mySearch.html" target="_blank" rel="noopener noreferrer"><span><strong>中国海关政务服务查询</strong></span><b>↗</b></a>
+    <a href="https://www.wcoomd.org/en/topics/nomenclature/overview/what-is-the-harmonized-system.aspx" target="_blank" rel="noopener noreferrer"><span><strong>世界海关组织 HS 介绍</strong></span><b>↗</b></a>
+  </div>
 </section>
 
 <section class="dialog compact-dialog" id="settingsDialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
@@ -372,7 +368,7 @@
       <label>访问 Token <input name="token" type="password" placeholder="输入 Worker 的 APP_TOKEN" aria-describedby="connectionStatus" autocomplete="off" maxlength="512" required></label>
       <p id="connectionStatus" class="connection-status" role="status"></p>
     </div>
-    <div class="setting-block"><strong>提示</strong><p>输入666999启用大模型</p><button type="button" id="clearData" class="text-danger">清除本地数据</button></div>
+    <div class="setting-block"><p>输入666999连接 AI</p><p>发送 AI 请求时会提交相关字段</p><button type="button" id="clearData" class="text-danger">清除本地数据</button></div>
     <div class="dialog-actions">
       <button type="button" class="secondary-button" id="disconnectAI" hidden>断开 AI</button>
       <button type="submit" class="primary-button" id="connectAI">验证并连接</button>

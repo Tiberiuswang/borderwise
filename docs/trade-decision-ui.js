@@ -48,7 +48,7 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
     const audit = auditDocuments(documents);
     append(container, 'h3', '单证审核');
     if (audit.missing.length) append(container, 'p', '待提供：' + audit.missing.map(type => DOCUMENT_TYPES[type]).join('、'));
-    if (!audit.checks.length) append(container, 'p', '暂无可交叉比对的字段。请为同一票货填写至少两份单据。');
+    if (!audit.checks.length) append(container, 'p', '暂无可比字段，请填写至少两份单据');
     if (audit.checks.length) {
       const labels = { match: '相符', conflict: '不一致，待核对', review: '待复核' };
       const list = append(container, 'ul', '');
@@ -61,10 +61,10 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
   function renderCost(container, cost) {
     const estimate = calculateLandedCost(cost);
     append(container, 'h3', '落地成本');
-    if (!estimate.currency) append(container, 'p', '请填写三字母统一币种，所有金额须先换算到该币种。');
+    if (!estimate.currency) append(container, 'p', '请填统一币种，例如 USD');
     if (estimate.subtotal !== null) append(container, 'p', '已知费用小计：' + quoteValue(estimate.subtotal, estimate.currency));
     if (estimate.missing.length) append(container, 'p', '待补或格式无效：' +
-      estimate.missing.map(key => COST_FIELDS[key]).join('、') + '。确认没有该费用时填 0。');
+      estimate.missing.map(key => COST_FIELDS[key]).join('、') + '，无费用填 0');
     if (estimate.total !== null) append(container, 'p', '预计落地总成本：' + quoteValue(estimate.total, estimate.currency));
     if (estimate.recoverableTax !== null) append(container, 'p', '可抵扣税费单列：' + quoteValue(estimate.recoverableTax, estimate.currency));
     if (estimate.perUnit !== null) append(container, 'p', '每件成本：' + quoteValue(estimate.perUnit, estimate.currency));
@@ -83,14 +83,14 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
     const context = getContext(decision);
     const review = reviewTradeDecision(context);
     append(result, 'h3', '贸易合规');
-    append(result, 'p', review.compliance.map(check => check.title).join('；') || '本地初筛未列出高、中级提示。仍需核验适用规则。');
+    append(result, 'p', review.compliance.map(check => check.title).join('；') || '暂无高、中级提示，仍需核验适用规则');
     for (const source of review.sources) {
       const link = append(result, 'a', source.title + ' ↗');
       link.href = source.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
     }
     append(result, 'h3', '运输方案');
-    append(result, 'p', !review.freight ? '请先在关税与运输比价录入实际报价。' :
-      '可比最低价：' + (review.freight.cheapestSameScope ?? '资料不足') + '。最快：' + (review.freight.fastest ?? '资料不足') + '。' +
+    append(result, 'p', !review.freight ? '请先录入实际报价' :
+      '可比最低价：' + (review.freight.cheapestSameScope ?? '资料不足') + ' · 最快：' + (review.freight.fastest ?? '资料不足') + ' ' +
       (review.freight.notices.length ? ' ' + review.freight.notices.join(' ') : ''));
     renderAudit(result, decision.documents);
     append(result, 'h3', '物流风险');
@@ -100,7 +100,7 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
         (estimated || '待补') + ' · 实际 ' + (actual || '待补'));
     }
     append(result, 'p', [review.risk.incident, ...review.risk.alerts.map(item => item.title + '：' + item.action)].filter(Boolean).join('；') ||
-      '基于已填写的物流记录，当前没有可列出的节点告警。');
+      '当前记录暂无节点告警');
     renderCost(result, decision.cost);
     result.focus();
   });
@@ -136,10 +136,10 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
         input.value = value;
         count++;
       }
-      status.textContent = DOCUMENT_TYPES[type] + '已填入 ' + count + ' 项，请核对。' +
-        (ambiguous.length ? ' 有多个候选值的字段已跳过。' : '');
+      status.textContent = DOCUMENT_TYPES[type] + '已填入 ' + count + ' 项，请核对' +
+        (ambiguous.length ? ' 有多个候选值的字段已跳过' : '');
     } catch (error) {
-      if (current()) status.textContent = /[\u3400-\u9fff]/.test(error.message) ? error.message : '无法读取此文件。请确认格式后重试。';
+      if (current()) status.textContent = /[\u3400-\u9fff]/.test(error.message) ? error.message : '无法读取文件，请核对格式';
     }
   });
 
@@ -154,8 +154,8 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
       costForm.hidden = documentOnly;
       dialog.querySelector('#decisionTitle').textContent = documentOnly ? '单证审核' : '综合决策';
       dialog.querySelector('#runTradeDecision').textContent = documentOnly ? '生成单证审核报告' : '生成综合报告';
-      dialog.querySelector('#decisionShareHelp').textContent = documentOnly ? '发送字段供 AI 复核，原文件留在此浏览器。' :
-        '资料暂存于当前页面。点击发送会提交表单字段及本票货的物流资料，原文件只在本地读取。';
+      dialog.querySelector('#decisionShareHelp').textContent = documentOnly ? '向 AI 发送字段，原件留在本地' :
+        '向 AI 发送表单字段及物流资料，原件留在本地';
       status.textContent = ''; notice.textContent = '';
     },
     clear() {

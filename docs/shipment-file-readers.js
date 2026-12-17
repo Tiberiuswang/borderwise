@@ -4,9 +4,9 @@ const MAX_COLUMNS = 160;
 
 function xmlDocument(bytes) {
   const text = new TextDecoder().decode(bytes);
-  if (/<!DOCTYPE/i.test(text)) throw new Error('该 Office 文件包含不支持的 XML 声明。');
+  if (/<!DOCTYPE/i.test(text)) throw new Error('该 Office 文件包含不支持的 XML 声明');
   const xml = new DOMParser().parseFromString(text, 'application/xml');
-  if (xml.querySelector('parsererror')) throw new Error('Office 文件内容无法解析。');
+  if (xml.querySelector('parsererror')) throw new Error('Office 文件内容无法解析');
   return xml;
 }
 
@@ -23,11 +23,11 @@ async function officeRows(data, format) {
       /^xl\/(?:sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(entry.name);
     if (!selected) return false;
     expandedBytes += Math.max(entry.size, entry.originalSize);
-    if (expandedBytes > MAX_XML_BYTES) throw new Error('文件中的表格或正文过大。请拆分文件后重试。');
+    if (expandedBytes > MAX_XML_BYTES) throw new Error('表格或正文过大，请拆分后重试');
     return true;
   } });
   if (format === 'docx') {
-    if (!entries['word/document.xml']) throw new Error('没有找到 Word 正文。');
+    if (!entries['word/document.xml']) throw new Error('没有找到 Word 正文');
     const body = elements(xmlDocument(entries['word/document.xml']), 'body')[0];
     const rows = [];
     for (const block of body?.children ?? []) {
@@ -37,19 +37,19 @@ async function officeRows(data, format) {
           rows.push(children(row, 'tc').map(cell => children(cell, 'p').map(textRuns).join(' ')));
         }
       }
-      if (rows.length > MAX_ROWS) throw new Error('文件包含过多行。请拆分文件后重试。');
+      if (rows.length > MAX_ROWS) throw new Error('行数过多，请拆分文件');
     }
     return rows;
   }
   const sheets = Object.keys(entries).filter(name => name.startsWith('xl/worksheets/'));
-  if (!sheets.length) throw new Error('没有找到 Excel 工作表。');
+  if (!sheets.length) throw new Error('没有找到 Excel 工作表');
   const shared = entries['xl/sharedStrings.xml'];
   const strings = shared ? elements(xmlDocument(shared), 'si').map(textRuns) : [];
   const rows = [];
   for (const sheet of sheets) {
     rows.push([]);
     for (const element of elements(xmlDocument(entries[sheet]), 'row')) {
-      if (rows.length >= MAX_ROWS) throw new Error('文件包含过多行。请拆分文件后重试。');
+      if (rows.length >= MAX_ROWS) throw new Error('行数过多，请拆分文件');
       const row = [];
       for (const cell of children(element, 'c')) {
         const letters = cell.getAttribute('r')?.match(/^[A-Z]+/)?.[0];
@@ -99,19 +99,19 @@ async function pdfRows(data) {
   const timer = setTimeout(() => { void loading.destroy().catch(() => {}); }, 15_000);
   try {
     const pdf = await loading.promise;
-    if (pdf.numPages > 30) throw new Error('PDF 最多可导入 30 页。请拆分后重试。');
+    if (pdf.numPages > 30) throw new Error('PDF 最多 30 页，请拆分后导入');
     const rows = [];
     for (let index = 1; index <= pdf.numPages; index++) {
       const page = await pdf.getPage(index);
       const { items } = await page.getTextContent();
       rows.push(...pdfPageRows(items), []);
-      if (rows.length > MAX_ROWS) throw new Error('PDF 正文过长。请拆分文件后重试。');
+      if (rows.length > MAX_ROWS) throw new Error('PDF 正文过长，请拆分文件');
     }
-    if (!rows.some(row => row.length)) throw new Error('PDF 没有可读取的文字。请使用可选中文字的 PDF，或先转换扫描件。');
+    if (!rows.some(row => row.length)) throw new Error('PDF 没有可读取的文字，请先转换扫描件');
     return rows;
   } catch (error) {
-    if (error.name === 'PasswordException') throw new Error('PDF 受密码保护。请解锁文件后重试。');
-    if (loading.destroyed) throw new Error('PDF 读取超时。请拆分文件后重试。');
+    if (error.name === 'PasswordException') throw new Error('PDF 受密码保护，请解锁后重试');
+    if (loading.destroyed) throw new Error('PDF 读取超时，请拆分文件');
     throw error;
   } finally {
     clearTimeout(timer);

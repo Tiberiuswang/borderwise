@@ -27,7 +27,7 @@ export const EXAMPLE_SHIPMENT = Object.freeze({
 
 const FIELDS = ['product', 'hs', 'origin', 'exportCountry', 'destination', 'value', 'currency', 'incoterm', 'consignee', 'material', 'transport', 'documents', 'notes'];
 const UNKNOWN = /^(?:未知|不详|不清楚|未填写|未提供|未确定|待确认|待定|暂无|无|没有|none|null|n\/?a|unknown|not\s+(?:known|provided)|-+)$/i;
-const WARNING = '未知不等于安全，需人工核验。';
+export const REVIEW_REMINDER = '未知不等于安全，需人工核验。';
 const BOUNDARY = '本地规则未接入实时海关、制裁名单、CBAM 数据或真实税率，也不进行 HS 归类；未知不等于安全，需人工核验，不能据此认定合规或保证通关。';
 const QUESTION_TOPICS = {
   safety: /保证|一定|百分之百|是否安全|安全吗|是否合规|合规吗|能通关吗|保证通关|无风险|safe|compliant|guarantee/i,
@@ -172,7 +172,7 @@ export function analyzeShipment(input = {}) {
   const s = normalize(input);
   const checks = [];
   const add = (id, level, title, detail, action, sourceId = 'export') => {
-    checks.push({ id, level, title, detail: `${detail} ${WARNING}`, action, sourceId });
+    checks.push({ id, level, title, detail: `${detail} ${REVIEW_REMINDER}`, action, sourceId });
   };
 
   add('limitations', 'info', '检查边界：不是合规结论',

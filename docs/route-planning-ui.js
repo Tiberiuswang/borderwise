@@ -81,7 +81,7 @@ export function createRouteWorkspace(root, askAgent) {
     form.elements.currency.value = road ? '' : 'USD';
     goal.value = road ? 'time' : 'cost';
     form.elements.source.value = road ? 'entered' : 'example';
-    status.textContent = road ? '已填入公路样例节点，可点击联网计算。' : '已填入演示运输段和费用。';
+    status.textContent = road ? '已填入公路示例' : '已填入多式联运示例';
   });
 
   const lookup = root.querySelector('[data-route-lookup]');
@@ -94,7 +94,7 @@ export function createRouteWorkspace(root, askAgent) {
     try {
       const places = await searchRoutePlaces(placeQuery.value, AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]));
       if (placeRequest !== controller || root.hidden) return;
-      placeStatus.textContent = places.length ? '选择地点加入节点。' : '未找到地点，请尝试包含城市或国家的名称。';
+      placeStatus.textContent = places.length ? '选择地点加入节点' : '未找到地点，可加上城市或国家';
       for (const place of places) {
         const button = append(placeResults, 'button', place.name);
         button.type = 'button'; button.className = 'secondary-button';
@@ -107,7 +107,7 @@ export function createRouteWorkspace(root, askAgent) {
         });
       }
     } catch (error) {
-      if (placeRequest === controller && !root.hidden) placeStatus.textContent = error instanceof TypeError ? '无法连接地点查询服务。' : error.message;
+      if (placeRequest === controller && !root.hidden) placeStatus.textContent = error instanceof TypeError ? '无法连接地点查询服务' : error.message;
     }
   });
   placeQuery.addEventListener('keydown', event => {
@@ -126,11 +126,11 @@ export function createRouteWorkspace(root, askAgent) {
     try {
       const stops = parseRouteStops(form.elements.nodes.value);
       const legs = road ? null : parseRouteLegs(form.elements.legs.value, stops);
-      if (!road && legs.some(leg => leg.cost !== null) && !/^[A-Z]{3}$/.test(currency)) throw new Error('比较费用前，请填入运输段统一使用的三字母币种。');
+      if (!road && legs.some(leg => leg.cost !== null) && !/^[A-Z]{3}$/.test(currency)) throw new Error('比较费用前，请填入运输段统一使用的三字母币种');
       status.textContent = road ? '正在联网计算公路路径…' : '正在比较可行的运输段…';
       const plan = road ? await planRoadRoute(stops, options, signal) : optimizeNetwork(stops, legs, options);
       if (request !== controller || root.hidden) return;
-      if (!plan) throw new Error('没有符合这些条件的路线。请核对节点连通性、费用缺项和时限。');
+      if (!plan) throw new Error('无可行路线，请核对节点、费用和时限');
       const path = plan.order.map(index => stops[index]);
       const hours = quantity(plan.hours) + ' 小时';
       const measure = road ? quantity(plan.distance) + ' 公里' : plan.cost === null ? '总费用待补' : quantity(plan.cost) + ' ' + currency;
@@ -147,15 +147,15 @@ export function createRouteWorkspace(root, askAgent) {
           ' · ' + leg.hours + ' 小时' + (leg.transferHours ? ' · 换装 ' + leg.transferHours + ' 小时' : '') +
           (leg.cost === null ? ' · 费用待补' : ' · ' + quantity(leg.cost) + ' ' + currency));
       }
-      status.textContent = road ? '普通驾车距离与时效估算。最短里程按道路服务返回的各段最快路径比较，请复核车型限制。'
-        : '地图虚线为节点连线示意。费用和时效以本次录入的运输段为准。';
+      status.textContent = road ? '普通驾车估算，车型限制需核对'
+        : '虚线连接节点，费用与时效按录入运输段计算';
       send.disabled = false;
       try { await renderMap(path, plan, road, signal); }
-      catch { if (request === controller && !signal.aborted) status.textContent += ' 地图暂不可用。'; }
+      catch { if (request === controller && !signal.aborted) status.textContent += ' 地图暂不可用'; }
     } catch (error) {
       if (request !== controller || root.hidden) return;
-      status.textContent = signal.aborted ? '道路服务请求超时，请稍后再试。' :
-        error instanceof TypeError ? '无法连接道路服务，请检查网络后重试。' : error.message;
+      status.textContent = signal.aborted ? '道路服务请求超时，请稍后再试' :
+        error instanceof TypeError ? '无法连接道路服务，请检查网络后重试' : error.message;
     } finally {
       if (request === controller) request = null;
     }

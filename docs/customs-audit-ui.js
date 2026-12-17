@@ -35,7 +35,7 @@ export function createCustomsWorkspace(root, getContext, askAgent) {
   }
   for (const [key, [title, task]] of Object.entries(CUSTOMS_DIMENSIONS)) {
     const label = append(root.querySelector('[data-customs-evidence]'), 'label', title);
-    append(label, 'small', task);
+    append(label, 'small', task.replace(/。$/, ''));
     const field = append(label, 'input', '');
     field.name = 'evidence-' + key;
     field.placeholder = '证据编号或复核记录';
