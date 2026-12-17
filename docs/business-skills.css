@@ -1,0 +1,28 @@
+.route-dialog { width: min(940px, calc(100vw - 32px)); }
+.route-dialog [data-route-legs] { margin-top: 12px; }
+.route-place-search { display: flex; align-items: end; gap: 8px; margin-bottom: 10px; }
+.route-place-search label { display: grid; flex: 1; min-width: 0; gap: 5px; }
+.route-place-options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.route-place-options:empty { display: none; }
+.route-map {
+  height: clamp(250px, 42vh, 430px);
+  margin: 12px 0;
+  border: 1px solid var(--line-strong);
+  background: var(--stone);
+  isolation: isolate;
+}
+.route-map .leaflet-tile { filter: grayscale(1) brightness(.53) contrast(1.25); }
+.route-map .leaflet-control-attribution, .route-map .leaflet-bar a, .route-map .leaflet-tooltip {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.route-map .leaflet-control-attribution a { color: var(--action); }
+.route-map .leaflet-tooltip:before { display: none; }
+.customs-form > label { display: grid; gap: 5px; margin-bottom: 12px; }
+.customs-form details { padding: 9px 0; border-top: 1px solid var(--line); }
+.customs-form summary { cursor: pointer; }
+.customs-form details .form-grid { margin-top: 9px; }
+.customs-form small { display: block; min-height: 2lh; }
+[data-customs-results] h4 { margin-top: 13px; }
+[data-customs-results] p + p { margin-top: 3px; }

@@ -3,6 +3,7 @@ import { createModelClient } from './adapters/model-client.mjs';
 import { createRequestSessionStore } from './adapters/session-store.mjs';
 import { createTradeTools } from './adapters/trade-tools.mjs';
 import { createLogisticsTools, createTradeDecisionTool } from './adapters/logistics-tools.mjs';
+import { createBusinessSkillTools } from './adapters/business-skill-tools.mjs';
 import { createWebTools } from './adapters/web-tools.mjs';
 import { expireBrowserSession, isBrowserSessionRequest, issueBrowserSession, verifyBrowserSession } from './domain/browser-session.mjs';
 import { buildSystemPrompt } from './domain/instructions.mjs';
@@ -243,8 +244,9 @@ async function handle(request, env) {
       ...(logistics.decision && { hasDecision: true }) };
   }
   const context = { ...messageContext, logistics };
+  const skillTools = createBusinessSkillTools(logistics?.skill?.kind);
   const messages = [
-    { role: 'system', content: buildSystemPrompt(useTools, useWeb, Boolean(logistics?.decision)) },
+    { role: 'system', content: buildSystemPrompt(useTools, useWeb, Boolean(logistics?.decision), skillTools[0]?.name) },
     ...history,
     { role: 'user', content: JSON.stringify(messageContext) },
   ];
@@ -258,7 +260,7 @@ async function handle(request, env) {
         client,
         store: createRequestSessionStore(messages),
         tools: [...createTradeTools({ origin: allowedOrigin }), ...createLogisticsTools(), ...webTools,
-          ...(logistics?.decision ? [createTradeDecisionTool()] : [])],
+          ...(logistics?.decision ? [createTradeDecisionTool()] : []), ...skillTools],
         context,
         signal,
       });

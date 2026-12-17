@@ -6,8 +6,10 @@ import { createWorkflowWorkspace } from './shipment-workflow-ui.js';
 import { buildRfqDraft, buildShipmentWorkflow, inferWorkflowScenario } from './shipment-workflow.js';
 import { localCalendarDate } from './logistics.js';
 import { createDecisionWorkspace } from './trade-decision-ui.js';
-import { reviewTradeDecision } from './trade-decision.js';
+import { auditDocuments, reviewTradeDecision, summarizeDocumentAudit } from './trade-decision.js';
 import { evaluateTracking } from './shipment-tracking.js';
+import { createRouteWorkspace } from './route-planning-ui.js';
+import { createCustomsWorkspace } from './customs-audit-ui.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -44,12 +46,16 @@ const shipmentImportStatus = $('#shipmentImportStatus');
 let shipmentImportRun = 0;
 const checkPriority = { high: 0, medium: 1, info: 2 };
 let previousFocus = null;
-const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'decisionDialog', 'sourcesDialog', 'settingsDialog'];
+const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'decisionDialog', 'routeDialog', 'customsDialog', 'sourcesDialog', 'settingsDialog'];
 const planner = createTradePlanner(shipment);
 const workflow = createWorkflowWorkspace($('#workflowDialog'), shipment);
 const decisionWorkspace = createDecisionWorkspace($('#decisionDialog'), {
   getContext: decision => ({ shipment, logistics: decisionContext(decision) }),
-  askAgent(decision) {
+  askAgent(decision, scope) {
+    if (scope === 'documents') {
+      return askSkill('请复核本票的单证差异，按优先级列出证据和补正事项。',
+        { kind: 'documents', documents: decision.documents }, summarizeDocumentAudit(decision.documents));
+    }
     if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试。';
     if (!canUseAI()) return '连接 AI 后可发送，当前可在本地生成综合报告。';
     const logistics = decisionContext(decision);
@@ -61,6 +67,12 @@ const decisionWorkspace = createDecisionWorkspace($('#decisionDialog'), {
     return '';
   },
 });
+const routeWorkspace = createRouteWorkspace($('#routeDialog'), route => askSkill(
+  '请解释已生成的物流路线、适用条件与应人工确认的事项。请沿用给定的费用和时效。', { kind: 'route', route }, route));
+const customsWorkspace = createCustomsWorkspace($('#customsDialog'), () => ({
+  shipment, documents: auditDocuments(decisionWorkspace.snapshot().documents),
+}), (customs, report) => askSkill('请复核这份关务前置审核记录，说明申报前需先核实的证据和风险。',
+  { kind: 'customs', customs, documents: decisionWorkspace.snapshot().documents }, report));
 const webSearchToggle = $('#webSearchToggle');
 const mobileLayout = matchMedia('(max-width: 760px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -103,6 +115,7 @@ function openDialog(id, focusSelector = 'input:not([type=checkbox]), button') {
   });
 }
 function closeDialogs(restoreFocus = true) {
+  routeWorkspace.deactivate();
   dialogIds.forEach(id => { $(`#${id}`).hidden = true; });
   cancelVerification();
   $('#settingsForm').elements.token.value = '';
@@ -141,6 +154,28 @@ function showWorkflow() {
 function showDecision() {
   decisionWorkspace.activate();
   openDialog('decisionDialog', '#decisionTitle');
+}
+function showDocuments() {
+  decisionWorkspace.activate('documents');
+  openDialog('decisionDialog', '#decisionTitle');
+}
+function showRoute() {
+  openDialog('routeDialog', '#routeTitle');
+  routeWorkspace.activate();
+}
+function showCustoms() {
+  customsWorkspace.activate();
+  openDialog('customsDialog', '#customsTitle');
+}
+
+function askSkill(question, skill, summary) {
+  if (activeReply || activeSessionCheck || endingAISession) return '请等当前 AI 请求完成后再试。';
+  if (!canUseAI()) return '连接 AI 后可发送，本地报告已可查看。';
+  const logistics = { date: localCalendarDate(), skill };
+  if (new TextEncoder().encode(JSON.stringify(logistics)).byteLength > 8 * 1024) return '字段较多，请简化单证或复核记录后再发送。';
+  closeDialogs(false);
+  void sendQuestion(question, { logistics, skillSummary: { kind: skill.kind, result: summary } });
+  return '';
 }
 function showSources() { openDialog('sourcesDialog'); }
 function showSettings() {
@@ -571,6 +606,9 @@ const toolNames = new Map([
   ['compare_transport_quotes', '比较实际运输报价'],
   ['draft_freight_inquiry', '生成英文询价草稿'],
   ['review_trade_decision', '汇总五项业务复核'],
+  ['review_shipment_documents', '核对单证字段'],
+  ['review_customs_declaration', '审核关务准备情况'],
+  ['review_route_plan', '核对优化路线摘要'],
   ['web_search', '联网搜索'],
   ['read_page', '读取网页'],
 ]);
@@ -636,7 +674,7 @@ function redactToken(text, token) {
   return token ? text.replaceAll(token, '[已隐藏]') : text;
 }
 
-async function sendQuestion(question, { logistics: providedLogistics } = {}) {
+async function sendQuestion(question, { logistics: providedLogistics, skillSummary } = {}) {
   const content = redactToken(question.trim(), redactionToken);
   if (!content || activeReply) return;
   if (activeSessionCheck || endingAISession) {
@@ -664,6 +702,7 @@ async function sendQuestion(question, { logistics: providedLogistics } = {}) {
   try {
     const logistics = providedLogistics || logisticsContextFor(content);
     let reportContext = report && { checks: report.checks, generatedAt: report.generatedAt, input: report.input };
+    if (skillSummary) reportContext = { ...reportContext, skillSummary };
     if (providedLogistics?.decision) {
       const { sources, ...decisionSummary } = reviewTradeDecision({ shipment: currentShipment, logistics });
       reportContext = { ...reportContext, decisionSummary };
@@ -739,7 +778,8 @@ function downloadReport(current) {
 
 $('#newTask').addEventListener('click', () => {
   const decision = decisionWorkspace.snapshot();
-  if ((report || workflow.snapshot() || planner.snapshot() || decision.documents.length || Object.keys(decision.cost).length) &&
+  if ((report || workflow.snapshot() || planner.snapshot() || decision.documents.length || Object.keys(decision.cost).length ||
+      customsWorkspace.hasDraft() || routeWorkspace.hasDraft()) &&
       !window.confirm('开始新分析会清除当前的清单、物流记录、报价和综合决策草稿。继续吗？')) return;
   activeReply?.abort();
   sessionStore.clear();
@@ -747,6 +787,8 @@ $('#newTask').addEventListener('click', () => {
   planner.setShipment(shipment);
   workflow.clear();
   decisionWorkspace.clear();
+  customsWorkspace.clear();
+  routeWorkspace.clear();
   workflow.setShipment(shipment);
 });
 $('#navChat').addEventListener('click', () => { closeDialogs(); $('#chatInput').focus(); });
@@ -759,6 +801,12 @@ $('#navWorkflow').addEventListener('click', showWorkflow);
 $('#toolWorkflow').addEventListener('click', showWorkflow);
 $('#navDecision').addEventListener('click', showDecision);
 $('#toolDecision').addEventListener('click', showDecision);
+$('#navDocuments').addEventListener('click', showDocuments);
+$('#toolDocuments').addEventListener('click', showDocuments);
+$('#navRoute').addEventListener('click', showRoute);
+$('#toolRoute').addEventListener('click', showRoute);
+$('#navCustoms').addEventListener('click', showCustoms);
+$('#toolCustoms').addEventListener('click', showCustoms);
 $('#askAgentAboutQuotes').addEventListener('click', () => {
   const status = $('#logisticsStatus');
   if (!planner.snapshot()) {
@@ -965,6 +1013,8 @@ $('#clearData').addEventListener('click', async () => {
   planner.setShipment(shipment);
   workflow.clear();
   decisionWorkspace.clear();
+  customsWorkspace.clear();
+  routeWorkspace.clear();
   workflow.setShipment(shipment);
   toast(await signOut ? '本网站的本地数据已清除' : '本地数据已清除，无法断开 AI，请重试。');
 });

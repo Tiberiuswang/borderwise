@@ -18,6 +18,8 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./entrance.css">
   <link rel="stylesheet" href="./shipment-workflow.css">
+  <link rel="stylesheet" href="./vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./business-skills.css">
   <link rel="icon" href="./favicon-tree-silver.svg" type="image/svg+xml">
 </head>
 <body>
@@ -46,6 +48,9 @@
       <button class="nav-item" id="navPlanning"><span class="icon" data-icon="route"></span>关税与运输比价</button>
       <button class="nav-item" id="navWorkflow"><span class="icon" data-icon="package"></span>物流执行</button>
       <button class="nav-item" id="navDecision"><span class="icon" data-icon="layers"></span>综合决策</button>
+      <button class="nav-item" id="navRoute"><span class="icon" data-icon="route"></span>路线规划</button>
+      <button class="nav-item" id="navDocuments"><span class="icon" data-icon="file"></span>单证审核</button>
+      <button class="nav-item" id="navCustoms"><span class="icon" data-icon="shield"></span>关务审核</button>
       <button class="nav-item" id="navSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
     </nav>
     <section id="recentCase" aria-labelledby="historyLabel" hidden>
@@ -99,6 +104,9 @@
               <button class="workbench-tool" type="button" id="toolPlanning"><span class="icon" data-icon="route"></span>关税与运输比价</button>
               <button class="workbench-tool" type="button" id="toolWorkflow"><span class="icon" data-icon="package"></span>物流执行</button>
               <button class="workbench-tool" type="button" id="toolDecision"><span class="icon" data-icon="layers"></span>综合决策</button>
+              <button class="workbench-tool" type="button" id="toolRoute"><span class="icon" data-icon="route"></span>路线规划</button>
+              <button class="workbench-tool" type="button" id="toolDocuments"><span class="icon" data-icon="file"></span>单证审核</button>
+              <button class="workbench-tool" type="button" id="toolCustoms"><span class="icon" data-icon="shield"></span>关务审核</button>
               <button class="workbench-tool" type="button" id="toolSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
             </div>
           </section>
@@ -148,6 +156,9 @@
       <button type="button" data-search-target="navPlanning" data-search-terms="税率 海运 物流 报价 HS tariff shipping"><span class="icon" data-icon="route"></span>关税与运输比价</button>
       <button type="button" data-search-target="navWorkflow" data-search-terms="订舱 拖车 单证 交付 物流 异常 Incoterms 询价"><span class="icon" data-icon="package"></span>物流执行</button>
       <button type="button" data-search-target="navDecision" data-search-terms="单证审核 交叉比对 落地成本 到岸成本 毛利 复核 landed cost audit"><span class="icon" data-icon="layers"></span>综合决策</button>
+      <button type="button" data-search-target="navRoute" data-search-terms="地图 路径 路线 线路 优化 途经 配送 route map"><span class="icon" data-icon="route"></span>路线规划</button>
+      <button type="button" data-search-target="navDocuments" data-search-terms="合同 发票 装箱单 提单 SKU 单证 交叉"><span class="icon" data-icon="file"></span>单证审核</button>
+      <button type="button" data-search-target="navCustoms" data-search-terms="前置 稽核 海关 海南 一线 二线 账册 归类"><span class="icon" data-icon="shield"></span>关务审核</button>
       <button type="button" data-search-target="navSources" data-search-terms="政策 海关 法规 来源 OFAC"><span class="icon" data-icon="globe"></span>官方资料库</button>
       <button type="button" data-search-target="openSettings" data-search-terms="worker ai 配置 清除 模式"><span class="icon" data-icon="settings"></span>设置</button>
     </div>
@@ -265,11 +276,59 @@
 
 <section class="dialog" id="workflowDialog" role="dialog" aria-modal="true" aria-labelledby="workflowDialogTitle" hidden></section>
 
+<section class="dialog route-dialog" id="routeDialog" role="dialog" aria-modal="true" aria-labelledby="routeTitle" hidden>
+  <div class="dialog-header"><div><h2 id="routeTitle" tabindex="-1">路线规划</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <form>
+    <div class="route-place-search">
+      <label>公开地点<input data-route-query maxlength="80" placeholder="例：Hamburg、上海"></label>
+      <button type="button" class="secondary-button" data-route-lookup>联网查坐标</button>
+    </div>
+    <p class="decision-help" data-route-place-status role="status"></p>
+    <div class="route-place-options" data-route-places></div>
+    <p class="decision-help">地点数据来自 <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>。</p>
+    <div class="form-grid">
+      <label>运输模型<select name="method"><option value="road">公路多站优化</option><option value="network">多式联运</option></select></label>
+      <label>优化目标<select name="goal"></select></label>
+      <label>最长时限（小时，可选）<input name="deadline" type="number" min="0.01" max="10000" step="any"></label>
+      <label class="full">节点 <small>每行填「名称 | 经度 | 纬度」。首行为起点，末行为终点。</small><textarea name="nodes" rows="4" maxlength="1600" required placeholder="Rotterdam | 4.48 | 51.92"></textarea></label>
+    </div>
+    <p class="decision-help" data-route-road>公路模型会优化中途站顺序。地点查询使用 Open-Meteo / GeoNames，公路计算向 OSRM 发送坐标，地图使用 OpenStreetMap。</p>
+    <section class="form-grid" data-route-legs hidden>
+      <label>统一币种<input name="currency" maxlength="3" placeholder="USD"></label>
+      <label>不同方式换装时间（小时）<input name="transfer" type="number" min="0" max="1000" step="any"></label>
+      <label class="full">可用运输段 <small>每行填「起点 | 终点 | 方式 | 费用 | 小时」，方式用 road、ocean、rail 或 air。</small><textarea name="legs" rows="5" maxlength="4500"></textarea></label>
+      <label>费用来源<select name="source"><option value="entered">本次录入的运输段</option><option value="example">演示运输段</option></select></label>
+    </section>
+    <div class="dialog-actions">
+      <button type="button" class="secondary-button" data-route-example>填入示例</button>
+      <button type="submit" class="primary-button">生成优化路线</button>
+    </div>
+  </form>
+  <p class="decision-help" data-route-status role="status"></p>
+  <div class="decision-results" data-route-result></div>
+  <div class="route-map" data-route-map role="region" aria-label="路线地图" hidden></div>
+  <button type="button" class="secondary-button" data-route-send disabled>让 AI 分析路线</button>
+</section>
+
+<section class="dialog" id="customsDialog" role="dialog" aria-modal="true" aria-labelledby="customsTitle" hidden>
+  <div class="dialog-header"><div><h2 id="customsTitle" tabindex="-1">关务前置审核</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <form class="customs-form">
+    <label>业务流向 <select name="flow"><option value="">请选择</option></select></label>
+    <div data-customs-fields></div>
+    <details><summary>八项审核依据</summary><div class="form-grid" data-customs-evidence></div></details>
+    <p class="decision-help">已计入成交价的运保费填 0，其他费用按实际估价口径填写。记录用于申报前人工复核。</p>
+    <div class="dialog-actions"><button type="submit" class="primary-button">生成关务审核报告</button></div>
+  </form>
+  <p class="decision-help" data-customs-status role="status"></p>
+  <div class="decision-results" data-customs-results tabindex="-1" role="region" aria-label="关务审核报告"></div>
+  <div class="dialog-actions"><a class="case-link" href="https://www.singlewindow.cn/" target="_blank" rel="noopener noreferrer">中国国际贸易单一窗口 ↗</a><button type="button" class="secondary-button" data-customs-download disabled>下载审核记录</button><button type="button" class="secondary-button" data-customs-send disabled>发送结果给 AI 分析</button></div>
+</section>
+
 <section class="dialog" id="decisionDialog" role="dialog" aria-modal="true" aria-labelledby="decisionTitle" hidden>
   <div class="dialog-header"><div><h2 id="decisionTitle" tabindex="-1">综合决策</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>
   <form class="decision-section" id="auditDocumentsForm" aria-labelledby="auditDocumentsTitle">
     <h3 id="auditDocumentsTitle">单证交叉审核</h3>
-    <p class="decision-help">为同一票货导入或填写单据，核对同口径字段。支持文字版 PDF、DOCX、XLSX、CSV、TSV 和 TXT。</p>
+    <p class="decision-help">按同一票货和同一 SKU 核对单据。支持文字版 PDF、DOCX、XLSX、CSV、TSV 和 TXT。</p>
     <input type="file" id="auditDocumentFile" accept=".pdf,.docx,.xlsx,.csv,.tsv,.txt" hidden>
     <p class="decision-help" id="auditDocumentStatus" role="status"></p>
     <div id="documentSections"></div>

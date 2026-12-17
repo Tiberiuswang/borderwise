@@ -21,8 +21,17 @@ const auditLabels = new Map([...fieldsByLabel, ...Object.entries({
   grossWeight: ['毛重', '总毛重', 'gross weight', 'total gross weight'],
   netWeight: ['净重', '总净重', 'net weight', 'total net weight'],
   value: ['订单总额', 'order total', 'purchase order total'],
+  sku: ['sku', 'sku 编码', 'sku code', '库存货号'],
+  specification: ['规格', '型号', '规格型号', 'specification', 'model'],
+  brand: ['品牌', 'brand'],
+  seller: ['卖方', '供应商', 'seller', 'supplier'],
+  buyer: ['买方', 'buyer', 'bill to'],
+  shipper: ['发货人', '发货方', 'shipper', 'consignor'],
+  quantity: ['成交数量', '商品数量', '数量', 'quantity', 'qty'],
+  unitPrice: ['单价', '成交单价', 'unit price'],
+  supervision: ['监管方式', '贸易方式', 'customs procedure', 'supervision mode'],
 }).flatMap(([field, names]) => names.map(name => [labelKey(name), field]))]);
-const unitSuffix = /\s*[（(]\s*(kg|kgs|公斤|千克|lb|lbs|t|吨|ctn|ctns|cartons?|箱|pcs|件|pallets?|托盘)\s*[）)]\s*$/i;
+const unitSuffix = /\s*[（(]\s*(kg|kgs|公斤|千克|lb|lbs|t|吨|ctn|ctns|cartons?|箱|pcs|件|个|瓶|台|套|bottles?|pallets?|托盘)\s*[）)]\s*$/i;
 function lookupLabel(label, labels) {
   return labels.get(labelKey(labels === auditLabels ? label.replace(unitSuffix, '') : label));
 }
@@ -51,7 +60,7 @@ export function extractShipmentFields(rows, labels = fieldsByLabel) {
   const add = (field, raw, label = '') => {
     let text = clean(raw);
     if (!field || !text || lookupLabel(text, labels)) return;
-    if (labels === auditLabels && ['packages', 'grossWeight', 'netWeight'].includes(field) && /^\d+(?:\.\d+)?$/.test(text)) {
+    if (labels === auditLabels && ['packages', 'quantity', 'grossWeight', 'netWeight'].includes(field) && /^\d+(?:\.\d+)?$/.test(text)) {
       const unit = label.match(unitSuffix)?.[1] || (/箱数|cartons/i.test(label) ? 'CTN' : '');
       if (unit) text += ' ' + unit;
     }
@@ -65,8 +74,8 @@ export function extractShipmentFields(rows, labels = fieldsByLabel) {
       if (!code || text.slice(code.length).match(/\b(?:EXW|FCA|FAS|FOB|CFR|CIF|CPT|CIP|DAP|DPU|DDP|DAT|DDU)\b/i)) return;
       value = code.toUpperCase() + text.slice(code.length);
     }
-    if (field === 'value') {
-      value = parseAmount(text);
+    if (field === 'value' || field === 'unitPrice') {
+      value = field === 'unitPrice' && /^\d+(?:\.\d{1,6})?$/.test(text) ? text : parseAmount(text);
       add('currency', currencyCode(text));
     }
     if (field === 'currency') value = currencyCode(text) || (/^[A-Z]{3}$/.test(text) ? text : '');

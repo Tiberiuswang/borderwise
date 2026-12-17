@@ -33,6 +33,7 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
   let pendingType = '';
   let uploadRun = 0;
   let decisionRun = 0;
+  let scope = 'all';
   const read = element => Object.fromEntries(new FormData(element));
   function snapshot() {
     const record = read(documentForm);
@@ -73,9 +74,14 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
 
   dialog.querySelector('#runTradeDecision').addEventListener('click', () => {
     const decision = snapshot();
+    result.replaceChildren();
+    if (scope === 'documents') {
+      renderAudit(result, decision.documents);
+      result.focus();
+      return;
+    }
     const context = getContext(decision);
     const review = reviewTradeDecision(context);
-    result.replaceChildren();
     append(result, 'h3', '贸易合规');
     append(result, 'p', review.compliance.map(check => check.title).join('；') || '本地初筛未列出高、中级提示。仍需核验适用规则。');
     for (const source of review.sources) {
@@ -100,7 +106,7 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
   });
 
   dialog.querySelector('#askTradeDecision').addEventListener('click', () => {
-    notice.textContent = askAgent(snapshot()) || '';
+    notice.textContent = askAgent(snapshot(), scope) || '';
   });
 
   dialog.querySelector('#documentSections').addEventListener('click', event => {
@@ -140,7 +146,18 @@ export function createDecisionWorkspace(dialog, { getContext, askAgent }) {
   // Keep drafts in this workspace only. Opening a new analysis clears them.
   return {
     snapshot,
-    activate() { decisionRun++; status.textContent = ''; notice.textContent = ''; },
+    activate(nextScope = 'all') {
+      decisionRun++;
+      const documentOnly = nextScope === 'documents';
+      if (scope !== nextScope) result.replaceChildren();
+      scope = nextScope;
+      costForm.hidden = documentOnly;
+      dialog.querySelector('#decisionTitle').textContent = documentOnly ? '单证审核' : '综合决策';
+      dialog.querySelector('#runTradeDecision').textContent = documentOnly ? '生成单证审核报告' : '生成综合报告';
+      dialog.querySelector('#decisionShareHelp').textContent = documentOnly ? '发送字段供 AI 复核，原文件留在此浏览器。' :
+        '资料暂存于当前页面。点击发送会提交表单字段及本票货的物流资料，原文件只在本地读取。';
+      status.textContent = ''; notice.textContent = '';
+    },
     clear() {
       decisionRun++;
       documentForm.reset(); costForm.reset();

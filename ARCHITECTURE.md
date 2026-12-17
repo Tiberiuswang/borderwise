@@ -41,6 +41,13 @@ flowchart LR
 
 「物流执行」可录入计划、预计、实际及最晚到港日，也可导入同一票货的 DCSA Track & Trace 2.2 JSON 事件。只处理港口到港、离港事件。到港日期按指定 UN/LOCODE 和同一次挂靠匹配，实际日期、预计日期与计划日期分开保留。工作台提示推迟、超期和需核对的记录，综合报告使用同一套规则。原始文件和事件编号不传给 AI。该功能使用手动或导入的数据，未配置承运商实时接口或后台推送。[DCSA 实施指南](https://reference.dcsa.org/content/standards/guidelines/implementation-guides/implementing-track-and-trace)
 
+## 路线规划与专项审核
+
+- 公路规划向 Open-Meteo 的 GeoNames 地点搜索发送公开地名，向 OSRM 发送坐标以取得有向时间与里程矩阵及地图路径。起终点固定，搜索最多六个中途站的顺序，并按时间或里程及给定时限筛选。里程来自 OSRM 的各段推荐公路路径。地图由 Leaflet 1.9.4 绘制，底图来自 OpenStreetMap。
+- 多式联运按录入的有向运输段搜索可达且不重复节点的路径，计入换装时长和时限。缺失费用不参与最低费用挑选。地图虚线表示节点之间的关系，运输段费用和时长来自用户提供的资料或演示数据。
+- 单证审核按同票同 SKU 对照发票、装箱单、提运单、合同、采购订单、原产地证、商品主数据、草单和实货记录。关务前置审核记录八类证据，核对数量、估价口径和库存差异，支持下载审核记录。
+- 用户主动发起专项分析时，向 AI 提交计算摘要及适用的结构化字段。Worker 按 `logistics.skill.kind` 暴露对应专项工具。旧 Worker 可读取 `report.skillSummary` 中的计算结果。原单证文件保存在本地。
+
 ## 接口与部署
 
 Worker `POST` 接口接受 `question`、`shipment`、`report` 和 `history`。传入 `protocol: 2` 时返回 `answer`、`steps` 和 `sources`。旧请求继续收到 `{answer}`，工作台也能读取只返回答案的旧 Worker。
