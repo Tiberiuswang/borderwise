@@ -51,6 +51,7 @@
       <button class="nav-item" id="navRoute"><span class="icon" data-icon="route"></span>路线规划</button>
       <button class="nav-item" id="navDocuments"><span class="icon" data-icon="file"></span>单证审核</button>
       <button class="nav-item" id="navCustoms"><span class="icon" data-icon="shield"></span>关务审核</button>
+      <button class="nav-item" id="navClearance"><span class="icon" data-icon="package"></span>进口清关</button>
       <button class="nav-item" id="navSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
     </nav>
     <section id="recentCase" aria-labelledby="historyLabel" hidden>
@@ -105,6 +106,7 @@
               <button class="workbench-tool" type="button" id="toolRoute"><span class="icon" data-icon="route"></span>路线规划</button>
               <button class="workbench-tool" type="button" id="toolDocuments"><span class="icon" data-icon="file"></span>单证审核</button>
               <button class="workbench-tool" type="button" id="toolCustoms"><span class="icon" data-icon="shield"></span>关务审核</button>
+              <button class="workbench-tool" type="button" id="toolClearance"><span class="icon" data-icon="package"></span>进口清关</button>
               <button class="workbench-tool" type="button" id="toolSources"><span class="icon" data-icon="globe"></span>官方资料库</button>
             </div>
           </section>
@@ -157,6 +159,7 @@
       <button type="button" data-search-target="navRoute" data-search-terms="地图 路径 路线 线路 优化 途经 配送 route map"><span class="icon" data-icon="route"></span>路线规划</button>
       <button type="button" data-search-target="navDocuments" data-search-terms="合同 发票 装箱单 提单 SKU 单证 交叉"><span class="icon" data-icon="file"></span>单证审核</button>
       <button type="button" data-search-target="navCustoms" data-search-terms="前置 稽核 海关 海南 一线 二线 账册 归类"><span class="icon" data-icon="shield"></span>关务审核</button>
+      <button type="button" data-search-target="navClearance" data-search-terms="清关 报关 放行 美国 欧洲 欧盟 英国 ACE EORI ICS2 ENS CDS"><span class="icon" data-icon="package"></span>进口清关</button>
       <button type="button" data-search-target="navSources" data-search-terms="政策 海关 法规 来源 OFAC"><span class="icon" data-icon="globe"></span>官方资料库</button>
       <button type="button" data-search-target="openSettings" data-search-terms="worker ai 配置 清除 模式"><span class="icon" data-icon="settings"></span>设置</button>
     </div>
@@ -271,6 +274,22 @@
 </template>
 
 <section class="dialog" id="workflowDialog" role="dialog" aria-modal="true" aria-labelledby="workflowDialogTitle" hidden></section>
+
+<section class="dialog" id="clearanceDialog" role="dialog" aria-modal="true" aria-labelledby="clearanceTitle" hidden>
+  <div class="dialog-header"><h2 id="clearanceTitle" tabindex="-1">进口清关</h2><button class="close-button" data-close aria-label="关闭">×</button></div>
+  <form class="form-grid">
+    <label>进口市场<select name="market"><option value="">选择美国、欧盟或英国</option></select></label>
+    <label data-clearance-member hidden>申报成员国<select name="member"><option value="">选择成员国</option></select></label>
+    <label>运输方式<select name="mode"><option value="">待确认</option></select></label>
+    <label>放行状态<select name="release"><option value="pending">尚未确认</option><option value="inspection">查验或补件</option><option value="released">已取得放行回执</option></select></label>
+  </form>
+  <div class="decision-results clearance-results" data-clearance-results role="region" aria-label="进口清关清单"></div>
+  <div class="dialog-actions">
+    <button type="button" class="secondary-button" data-clearance-download disabled>下载清单</button>
+    <button type="button" class="primary-button" data-clearance-send disabled>让 AI 分析清关</button>
+  </div>
+  <p class="decision-help" data-clearance-status role="status"></p>
+</section>
 
 <section class="dialog route-dialog" id="routeDialog" role="dialog" aria-modal="true" aria-labelledby="routeTitle" hidden>
   <div class="dialog-header"><div><h2 id="routeTitle" tabindex="-1">路线规划</h2></div><button class="close-button" data-close aria-label="关闭">×</button></div>

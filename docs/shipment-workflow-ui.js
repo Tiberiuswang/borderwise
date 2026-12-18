@@ -57,6 +57,7 @@ export function createWorkflowWorkspace(root, initialShipment, { storage = local
       <label>节点截止日 <input type="date" name="dueDate"></label>
       <label>物流异常 <select name="incident"><option value="">无</option></select></label>
       <div class="workflow-form-actions full">
+        <button type="button" class="secondary-button" id="workflowClearance">进口清关清单</button>
         <button type="button" class="secondary-button" data-workflow-clear>清除物流和追踪资料</button>
       </div>
     </form>

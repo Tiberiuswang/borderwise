@@ -1,4 +1,5 @@
 import { reviewCustoms } from '../../../docs/customs-audit.js';
+import { reviewClearance } from '../../../docs/import-clearance.js';
 import { auditDocuments, normalizeDecision, summarizeDocumentAudit } from '../../../docs/trade-decision.js';
 
 const parameters = { type: 'object', properties: {}, required: [], additionalProperties: false };
@@ -16,6 +17,17 @@ function checkedRoute(value) {
 }
 
 export function createBusinessSkillTools(kind) {
+  if (kind === 'clearance') return [{
+    name: 'review_import_clearance',
+    description: '按本票进口市场与运输方式核对清关待办，返回美国、欧盟或大不列颠的官方参考入口',
+    parameters,
+    execute(_args, { shipment, logistics }) {
+      const result = reviewClearance(logistics?.skill?.clearance, shipment);
+      if (!result) return noData;
+      const { sources, ...data } = result;
+      return ok(data, sources.map(({ title, url }) => ({ title, url, kind: 'reference' })));
+    },
+  }];
   if (kind === 'documents') return [{
     name: 'review_shipment_documents',
     description: '比对本票录入的单证、商品主数据、实货记录和申报草单，逐项返回差异。',

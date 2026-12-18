@@ -10,6 +10,11 @@ import { auditDocuments, reviewTradeDecision, summarizeDocumentAudit } from './t
 import { evaluateTracking } from './shipment-tracking.js';
 import { createRouteWorkspace } from './route-planning-ui.js';
 import { createCustomsWorkspace } from './customs-audit-ui.js';
+import { createClearanceWorkspace } from './import-clearance-ui.js';
+import { clearanceForQuestion, reviewClearance } from './import-clearance.js';
+import { prepareDisplayCopy } from './display-copy.js';
+
+prepareDisplayCopy(document.documentElement);
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -46,7 +51,7 @@ const shipmentImportStatus = $('#shipmentImportStatus');
 let shipmentImportRun = 0;
 const checkPriority = { high: 0, medium: 1, info: 2 };
 let previousFocus = null;
-const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'decisionDialog', 'routeDialog', 'customsDialog', 'sourcesDialog', 'settingsDialog'];
+const dialogIds = ['searchDialog', 'caseDialog', 'planningDialog', 'workflowDialog', 'decisionDialog', 'routeDialog', 'customsDialog', 'clearanceDialog', 'sourcesDialog', 'settingsDialog'];
 const planner = createTradePlanner(shipment);
 const workflow = createWorkflowWorkspace($('#workflowDialog'), shipment);
 const decisionWorkspace = createDecisionWorkspace($('#decisionDialog'), {
@@ -73,6 +78,8 @@ const customsWorkspace = createCustomsWorkspace($('#customsDialog'), () => ({
   shipment, documents: auditDocuments(decisionWorkspace.snapshot().documents),
 }), (customs, report) => askSkill('请复核这份关务前置审核记录，说明申报前需先核实的证据和风险',
   { kind: 'customs', customs, documents: decisionWorkspace.snapshot().documents }, report));
+const clearanceWorkspace = createClearanceWorkspace($('#clearanceDialog'), () => shipment, (clearance, result) =>
+  askSkill('请根据当前进口市场和运输方式，整理这票货的清关待办及放行条件', { kind: 'clearance', clearance }, result));
 const webSearchToggle = $('#webSearchToggle');
 const mobileLayout = matchMedia('(max-width: 760px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -103,7 +110,9 @@ function dismissMobileMenu() {
 
 function openDialog(id, focusSelector = 'input:not([type=checkbox]), button') {
   const trigger = document.activeElement;
-  previousFocus = mobileLayout.matches && $('#sidebar').contains(trigger) ? $('#mobileMenu') : trigger;
+  if (!trigger?.closest('.dialog')) {
+    previousFocus = mobileLayout.matches && $('#sidebar').contains(trigger) ? $('#mobileMenu') : trigger;
+  }
   closeDialogs(false);
   $('.app-shell').inert = true;
   $('#overlay').hidden = false;
@@ -166,6 +175,10 @@ function showRoute() {
 function showCustoms() {
   customsWorkspace.activate();
   openDialog('customsDialog', '#customsTitle');
+}
+function showClearance() {
+  clearanceWorkspace.activate();
+  openDialog('clearanceDialog', '#clearanceTitle');
 }
 
 function askSkill(question, skill, summary) {
@@ -530,6 +543,7 @@ function addPlanningLinks(node, question) {
     links.push(['logistics', '比较运输报价']);
   }
   if (isWorkflowQuestion(question)) links.push(['workflow', '查看物流执行']);
+  if (/清关|海关放行|\b(?:customs clearance|import clearance)\b/i.test(question)) links.push(['clearance', '查看进口清关']);
   if (!links.length) return;
   const wrap = document.createElement('div');
   wrap.className = 'follow-ups planning-message-actions';
@@ -537,7 +551,11 @@ function addPlanningLinks(node, question) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = text;
-    button.addEventListener('click', () => { if (tab === 'workflow') showWorkflow(); else showPlanning(tab); });
+    button.addEventListener('click', () => {
+      if (tab === 'workflow') showWorkflow();
+      else if (tab === 'clearance') showClearance();
+      else showPlanning(tab);
+    });
     wrap.append(button);
   }
   node.querySelector('.message-body').append(wrap);
@@ -548,10 +566,12 @@ function isWorkflowQuestion(question) {
 }
 
 function logisticsContextFor(question) {
+  const clearance = clearanceForQuestion(question, clearanceWorkspace.snapshot());
   const details = isWorkflowQuestion(question) ? workflow.snapshot() : null;
   const comparison = quoteQuestion.test(question) && !inquiryQuestion.test(question) ? planner.snapshot() : null;
-  if (!details && !comparison) return undefined;
-  return { date: localCalendarDate(), ...(details && { workflow: details }), ...(comparison && { comparison }) };
+  if (!details && !comparison && !clearance) return undefined;
+  return { date: localCalendarDate(), ...(details && { workflow: details }), ...(comparison && { comparison }),
+    ...(clearance && { skill: { kind: 'clearance', clearance } }) };
 }
 
 function decisionContext(decision) {
@@ -561,6 +581,9 @@ function decisionContext(decision) {
 }
 
 function localWorkflowAnswer(question, shipment) {
+  const clearance = reviewClearance(clearanceForQuestion(question, clearanceWorkspace.snapshot()), shipment);
+  if (clearance) return [clearance.marketLabel + ' · 进口清关', ...clearance.pending,
+    ...clearance.checklist.map(item => item.stage + ' · ' + item.title + ' · ' + item.action)].join('\n');
   if (!isWorkflowQuestion(question)) return '';
   const details = workflow.snapshot() || {};
   const input = inferWorkflowScenario(question, shipment, details) || { shipment, details };
@@ -611,6 +634,7 @@ const toolNames = new Map([
   ['review_shipment_documents', '核对单证字段'],
   ['review_customs_declaration', '审核关务准备情况'],
   ['review_route_plan', '核对优化路线摘要'],
+  ['review_import_clearance', '核对进口清关清单'],
   ['web_search', '联网搜索'],
   ['read_page', '读取网页'],
 ]);
@@ -777,7 +801,7 @@ function downloadReport(current) {
 $('#newTask').addEventListener('click', () => {
   const decision = decisionWorkspace.snapshot();
   if ((report || workflow.snapshot() || planner.snapshot() || decision.documents.length || Object.keys(decision.cost).length ||
-      customsWorkspace.hasDraft() || routeWorkspace.hasDraft()) &&
+      customsWorkspace.hasDraft() || routeWorkspace.hasDraft() || clearanceWorkspace.hasDraft()) &&
       !window.confirm('继续并清除当前清单、物流记录、报价和草稿？')) return;
   activeReply?.abort();
   sessionStore.clear();
@@ -786,6 +810,7 @@ $('#newTask').addEventListener('click', () => {
   workflow.clear();
   decisionWorkspace.clear();
   customsWorkspace.clear();
+  clearanceWorkspace.clear();
   routeWorkspace.clear();
   workflow.setShipment(shipment);
 });
@@ -805,6 +830,9 @@ $('#navRoute').addEventListener('click', showRoute);
 $('#toolRoute').addEventListener('click', showRoute);
 $('#navCustoms').addEventListener('click', showCustoms);
 $('#toolCustoms').addEventListener('click', showCustoms);
+$('#navClearance').addEventListener('click', showClearance);
+$('#toolClearance').addEventListener('click', showClearance);
+$('#workflowClearance').addEventListener('click', showClearance);
 $('#askAgentAboutQuotes').addEventListener('click', () => {
   const status = $('#logisticsStatus');
   if (!planner.snapshot()) {
@@ -922,6 +950,7 @@ $('#caseForm').addEventListener('submit', event => {
   if (!sameShipment) {
     planner.setShipment(shipment);
     workflow.setShipment(shipment);
+    clearanceWorkspace.clear();
   }
   report = next;
   setStored(STORAGE.shipment, shipment);
@@ -1012,6 +1041,7 @@ $('#clearData').addEventListener('click', async () => {
   workflow.clear();
   decisionWorkspace.clear();
   customsWorkspace.clear();
+  clearanceWorkspace.clear();
   routeWorkspace.clear();
   workflow.setShipment(shipment);
   toast(await signOut ? '本网站的本地数据已清除' : '本地数据已清除，无法断开 AI，请重试');

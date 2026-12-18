@@ -48,6 +48,12 @@ flowchart LR
 - 单证审核按同票同 SKU 对照发票、装箱单、提运单、合同、采购订单、原产地证、商品主数据、草单和实货记录。关务前置审核记录八类证据，核对数量、估价口径和库存差异，支持下载审核记录。
 - 用户主动发起专项分析时，向 AI 提交计算摘要及适用的结构化字段。Worker 按 `logistics.skill.kind` 暴露对应专项工具。旧 Worker 可读取 `report.skillSummary` 中的计算结果。原单证文件保存在本地。
 
+## 进口清关
+
+工作台按美国、欧盟和大不列颠生成到货前、申报、放行与归档清单。用户可以核对各步骤、记录放行状态并下载清单。美国海运纳入 ISF，欧盟按申报成员国跟进 EORI、ICS2 与进口 VAT，大不列颠使用 GB EORI、ENS 和 CDS。清单提供官方查询入口，清关状态由用户根据主管机关回执录入。
+
+Worker 的 `review_import_clearance` 根据 `logistics.skill.clearance` 和本票货物资料生成待办和来源，可从工作台主动调用，也可由明确的自然语言清关请求触发。
+
 ## 接口与部署
 
 Worker `POST` 接口接受 `question`、`shipment`、`report` 和 `history`。传入 `protocol: 2` 时返回 `answer`、`steps` 和 `sources`。旧请求继续收到 `{answer}`，工作台也能读取只返回答案的旧 Worker。

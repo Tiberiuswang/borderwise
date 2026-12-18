@@ -26,3 +26,8 @@
 .customs-form small { display: block; min-height: 2lh; }
 [data-customs-results] h4 { margin-top: 13px; }
 [data-customs-results] p + p { margin-top: 3px; }
+.clearance-results section { margin-top: 16px; }
+.clearance-results h4 { margin: 0 0 6px; }
+.clearance-step { border-top: 1px solid var(--line); padding: 10px 0; }
+.clearance-step p { margin: 3px 0; color: var(--muted); }
+.clearance-step .case-link { width: fit-content; }

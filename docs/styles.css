@@ -39,6 +39,7 @@
 html, body { overflow-x: clip; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.6 var(--sans); }
 h1, h2, h3, h4, p { margin: 0; }
+ol > li::marker { content: counter(list-item) '　'; }
 button, input, textarea { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button:disabled { cursor: not-allowed; }
